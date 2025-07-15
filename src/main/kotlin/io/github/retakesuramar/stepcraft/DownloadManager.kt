@@ -1,0 +1,74 @@
+package io.github.retakesuramar.stepcraft
+
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlinx.coroutines.future.asDeferred
+
+class DownloadManager(
+    private val stepCraftDirectory,
+    private val simfilesToDownload: List<SimfileSource>,
+    private val videoUrlsToDownload: List<String>,
+) {
+    private val logger = getLogger(this)
+
+    private fun getUrl(simfileSource: SimfileSource) = when (simfileSource) {
+        is SimfileSource.ZivSource -> "https://zenius-i-vanisher.com/v5.2/download.php?type=ddrsimfile&simfileid=${simfileSource.zivId}"
+        is SimfileSource.DdrukSource -> TODO()
+    }
+
+    private fun getFilename(simfileSource: SimfileSource) = when (simfileSource) {
+        is SimfileSource.ZivSource -> "${simfileSource.zivId}.zip"
+        is SimfileSource.DdrukSource -> TODO()
+    }
+
+    private fun getFilenameFromVideoUrl(videoUrl: String): String? {
+        for ((host,regexes) in VIDEO_ID_REGEXES) {
+            for (regex in regexes) {
+                val match = regex.find(videoUrl)
+                if (match != null) {
+                    return "$host-${match.groupValues[1]}"
+                }
+            }
+        }
+        return null
+    }
+
+    suspend fun downloadAll() {
+        val client = HttpClient.newBuilder().build()
+        for (source in simfilesToDownload) {
+            val destFile = stepCraftDirectory.getDestFile(getFilename(source)) ?: continue
+            val url = getUrl(source)
+            val request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .GET()
+                .build()
+            val responseFuture = client.sendAsync(request, HttpResponse.BodyHandlers.ofFile(destFile))
+            // TODO: Parallel downloads with Semaphore to limit concurrency
+            responseFuture.asDeferred().await()
+        }
+
+        for (url in videoUrlsToDownload) {
+            val filename = getFilenameFromVideoUrl(url)
+            if (filename == null) {
+                logger.error("Unexpected video URL $url")
+                continue
+            }
+            val destFile = stepCraftDirectory.getDestFile(filename) ?: continue
+
+        }
+    }
+
+    companion object {
+        val VIDEO_ID_REGEXES = mapOf(
+            "yt" to listOf(
+                Regex("""https://m\.youtube\.com/watch\?v=([A-Za-z0-9_-]+)$"""),
+                Regex("""https://youtu\.be/([A-Za-z0-9_-]+)$"""),
+                Regex("""https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]+)$""")
+            )
+        )
+    }
+}
