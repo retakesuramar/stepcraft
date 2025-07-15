@@ -33,8 +33,8 @@ private suspend fun process() {
     )
     downloadMgr.downloadAll()
 
-    // VideoManager (production)
-    // StepCraftDirectory (decompression)
+    // StepCraftDirectory (decompression to staging)
+    // VideoManager (production - produced videos go into the staging)
     // ChartManager (metadata manipulation)
     // StepManiaDirectory (installation)
     // Startup videos (StepManiaDirectory / VideoManager)
