@@ -32,5 +32,13 @@ private suspend fun process() {
         libraryConfig.getVideoUrlsToDownload()
     )
     downloadMgr.downloadAll()
-    logger.debug("hello world")
+
+    // VideoManager (production)
+    // StepCraftDirectory (decompression)
+    // ChartManager (metadata manipulation)
+    // StepManiaDirectory (installation)
+    // Startup videos (StepManiaDirectory / VideoManager)
+    // Cleanup (of staging area)
+
+    logger.debug("finished the process")
 }

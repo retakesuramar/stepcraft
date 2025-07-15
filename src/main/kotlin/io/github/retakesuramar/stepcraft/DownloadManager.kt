@@ -30,7 +30,7 @@ class DownloadManager(
             for (regex in regexes) {
                 val match = regex.find(videoUrl)
                 if (match != null) {
-                    return "$host-${match.groupValues[1]}"
+                    return "$host-${match.groupValues[1]}.mp4"
                 }
             }
         }
@@ -58,7 +58,15 @@ class DownloadManager(
                 continue
             }
             val destFile = stepCraftDirectory.getDestFile(filename) ?: continue
-
+            val downloadLogFile = stepCraftDirectory.getVideoDownloadLogFile(filename)
+            val command = """
+                yt-dlp -f "bv[height<=600]" -o $destFile "$url" > $downloadLogFile
+            """.trimIndent()
+            val process = ProcessBuilder(command).start()
+            val exitValue = process.onExit().asDeferred().await().exitValue()
+            if (exitValue != 0) {
+                logger.error("Failure to download $url - see the log file in ~/.stepcraft/download-logs")
+            }
         }
     }
 
