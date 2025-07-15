@@ -9,7 +9,7 @@ import java.nio.file.Path
 import kotlinx.coroutines.future.asDeferred
 
 class DownloadManager(
-    private val stepCraftDirectory,
+    private val stepCraftDirectory: StepCraftDirectory,
     private val simfilesToDownload: List<SimfileSource>,
     private val videoUrlsToDownload: List<String>,
 ) {

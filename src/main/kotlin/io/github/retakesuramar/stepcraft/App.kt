@@ -1,5 +1,8 @@
 package io.github.retakesuramar.stepcraft
 
+import kotlinx.coroutines.runBlocking
+import kotlin.math.log
+
 fun main(args: Array<String>) {
     configureLogging()
 
@@ -13,7 +16,16 @@ private suspend fun process() {
     val scDir = StepCraftDirectory()
     if (!scDir.checkInstallation()) return
     val globalProperties = scDir.globalProperties
-    val libraryConfig = LibraryConfig(globalProperties.getLibraryConfigPath(), scDir.getBaselineLibraryConfigPath())
+
+    val configFilePath = globalProperties.getLibraryConfigPath()
+    if (configFilePath == null) {
+        logger.error("Config file path needs to be specified in global properties")
+        return
+    }
+    val libraryConfig = LibraryConfig(
+        configFilePath = configFilePath,
+        baselineConfigFilePath = scDir.getBaselineLibraryConfigPath()?.toString()
+    )
     val downloadMgr = DownloadManager(
         scDir,
         libraryConfig.getSimfilesToDownload(),

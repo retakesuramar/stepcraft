@@ -7,7 +7,7 @@ class GlobalProperties(private val propertiesFile: Path) {
     private val logger = getLogger(this)
 
     fun checkInstallation(): Boolean {
-        if (!propertiesFile.exists() || Files.isDirectory(propertiesFile)) {
+        if (!Files.exists(propertiesFile) || Files.isDirectory(propertiesFile)) {
             logger.error("${propertiesFile} not found or was a directory")
             return false
         }
@@ -29,7 +29,7 @@ class GlobalProperties(private val propertiesFile: Path) {
    fun getOutfoxDir() = getProperty(Key.OUTFOX_DIR.internalName)
    fun getLibraryConfigPath() = getProperty(Key.LIBRARY_CONFIG_PATH.internalName)
 
-    private enum class Key(internalName: String) {
+    private enum class Key(val internalName: String) {
         OUTFOX_DIR("OUTFOX_DIR"),
         LIBRARY_CONFIG_PATH("LIBRARY_CONFIG_PATH")
     }

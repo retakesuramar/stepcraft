@@ -1,6 +1,8 @@
 package io.github.retakesuramar.stepcraft
 
 import io.github.retakesuramar.stepcraft.json_model.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -14,18 +16,18 @@ class LibraryConfig(
     private val baselineConfig = baselineConfigFilePath?.let{parseJson(it)}
     private val zivMap = baselineConfig?.songs?.asSequence()
         ?.mapNotNull {
-            if (it.sourceType == SimfileSourceType.ZIV) {
-                Pair(it.zivId, it)
+            if (it.source.sourceType == SimfileSourceType.ZIV) {
+                Pair(it.source.zivId, it)
             } else null
         }?.toMap() ?: emptyMap()
     private val ddrukMap = baselineConfig?.songs?.asSequence()
         ?.mapNotNull {
-            if (it.sourceType == SimfileSourceType.DDRUK) {
-                Pair(it.ddrukPackName + "_" + it.ddrukSongName, it)
+            if (it.source.sourceType == SimfileSourceType.DDRUK) {
+                Pair(it.source.ddrukPackName + "_" + it.source.ddrukSongName, it)
             } else null
         }?.toMap() ?: emptyMap()
 
-    private fun parseJson(configFilePath: String): JsonElement {
+    private fun parseJson(configFilePath: String): LibraryConfigDto {
         val rawLines = Files.readAllLines(Path.of(configFilePath))
         val linesWithoutComments = rawLines.filter {
             !it.contains("//")
@@ -35,9 +37,12 @@ class LibraryConfig(
     }
 
     private fun simfileSourceDtoToDomain(dto: SimfileSourceDto) = if (dto.sourceType == SimfileSourceType.ZIV) {
-        SimfileSource.ZivSource(dto.zivId)
+        SimfileSource.ZivSource(dto.zivId ?: logAndError("zivId must not be null"))
     } else {
-        SimfileSource.DdrukSource(dto.ddrukPackName, dto.ddrukSongName)
+        SimfileSource.DdrukSource(
+            dto.ddrukPackName ?: logAndError("ddrukPackName must not be null"),
+            dto.ddrukSongName ?: logAndError("ddrukSongName must not be null")
+        )
     }
 
     fun getSimfilesToDownload(): List<SimfileSource> {
@@ -77,16 +82,21 @@ class LibraryConfig(
                 resultSet.addAll(song.videoOverride?.sources?.mapNotNull{it.url}.orEmpty())
                 continue
             }
-            for (source : song.videoOverride?.sources?.filter{it.url != null}.orEmpty()) {
+            for (source in song.videoOverride?.sources?.filter{it.url != null}.orEmpty()) {
                 val existingSource = existingSong.videoOverride?.sources?.firstOrNull{it.url == source.url}
                 if ((existingSource == null)
-                    || (existingSource?.speedMod != source.speedMod)
-                    || (existingSource?.cuts != source.cuts)
-                    || (existingSource?.makeSeamless != source.makeSeamless) {
-                    resultSet.add(source.url)
+                    || (existingSource.speedMod != source.speedMod)
+                    || (existingSource.cuts != source.cuts)
+                    || (existingSource.makeSeamless != source.makeSeamless)) {
+                    resultSet.add(source.url!!)
                 }
             }
         }
         return resultSet.toList()
+    }
+
+    private fun logAndError(message: String): Nothing {
+        logger.error(message)
+        error(message)
     }
 }
