@@ -2,6 +2,8 @@ package io.github.retakesuramar.stepcraft
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 
 class StepCraftDirectory {
     private val logger = getLogger(this)
@@ -26,10 +28,6 @@ class StepCraftDirectory {
             logger.error("~/.stepcraft/download-logs not found or not a directory")
             return false
         }
-        if (!Files.exists(stagingDirectory) || !Files.isDirectory(stagingDirectory)) {
-            logger.error("~/.stepcraft/staging not found or not a directory")
-            return false
-        }
 
         return globalProperties.checkInstallation()
     }
@@ -46,5 +44,58 @@ class StepCraftDirectory {
             Files.delete(logfile)
         }
         return logfile
+    }
+
+    fun clearStaging() {
+        if (Files.exists(stagingDirectory)) {
+            Files.delete(stagingDirectory)
+        }
+        Files.createDirectory(stagingDirectory)
+    }
+
+    private fun unzip(zipFilePath: Path, targetDir: Path) {
+        ZipInputStream(Files.newInputStream(zipFilePath)).use { zipInputStream ->
+            while (true) {
+                val entry = zipInputStream.nextEntry ?: break
+
+                val extractedFilePath = targetDir.resolve(entry.name)
+
+                if (entry.isDirectory) {
+                    Files.createDirectories(extractedFilePath)
+                } else {
+                    Files.createDirectories(extractedFilePath.parent)
+                    Files.newOutputStream(extractedFilePath).use { outputStream ->
+                        val buffer = ByteArray(1024)
+                        var bytesRead: Int
+                        while (zipInputStream.read(buffer).also { bytesRead = it } != -1) {
+                            outputStream.write(buffer, 0, bytesRead)
+                        }
+                    }
+                }
+
+                zipInputStream.closeEntry()
+            }
+        }
+    }
+
+    fun decompressSimfiles(simfiles: List<SimfileSource>) {
+        for (simfile in simfiles) {
+            val zipFilename = DownloadManager.getFilename(simfile)
+            val zipFile = cacheDirectory.resolve(zipFilename)
+            if (!Files.exists(zipFile)) {
+                logger.error("Could not find downloaded ZIP file $zipFilename")
+                continue
+            }
+            if (simfile !is SimfileSource.ZivSource) {
+                // DDRUK sources require special code because we need to create separate folders for each song within the pack
+                error("Cannot handle DDRUK sources yet")
+            }
+            val targetDirectoryName = simfile.zivId.toString()
+            val targetDirectory = stagingDirectory.resolve(targetDirectoryName)
+            if (!Files.exists(targetDirectory)) {
+                Files.createDirectory(targetDirectory)
+            }
+            unzip(zipFile, targetDirectory)
+        }
     }
 }

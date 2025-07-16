@@ -20,11 +20,6 @@ class DownloadManager(
         is SimfileSource.DdrukSource -> TODO()
     }
 
-    private fun getFilename(simfileSource: SimfileSource) = when (simfileSource) {
-        is SimfileSource.ZivSource -> "${simfileSource.zivId}.zip"
-        is SimfileSource.DdrukSource -> TODO()
-    }
-
     private fun getFilenameFromVideoUrl(videoUrl: String): String? {
         for ((host,regexes) in VIDEO_ID_REGEXES) {
             for (regex in regexes) {
@@ -78,5 +73,10 @@ class DownloadManager(
                 Regex("""https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]+)$""")
             )
         )
+
+        fun getFilename(simfileSource: SimfileSource) = when (simfileSource) {
+            is SimfileSource.ZivSource -> "${simfileSource.zivId}.zip"
+            is SimfileSource.DdrukSource -> TODO()
+        }
     }
 }

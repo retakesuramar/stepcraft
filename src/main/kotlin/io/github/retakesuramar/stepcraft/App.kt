@@ -26,15 +26,21 @@ private suspend fun process() {
         configFilePath = configFilePath,
         baselineConfigFilePath = scDir.getBaselineLibraryConfigPath()?.toString()
     )
+    val simfilesToDownload = libraryConfig.getSimfilesToDownload()
     val downloadMgr = DownloadManager(
         scDir,
-        libraryConfig.getSimfilesToDownload(),
+        simfilesToDownload,
         libraryConfig.getVideoUrlsToDownload()
     )
     downloadMgr.downloadAll()
 
-    // StepCraftDirectory (decompression to staging)
+    scDir.clearStaging()
+    scDir.decompressSimfiles(simfilesToDownload)
+
     // VideoManager (production - produced videos go into the staging)
+    //  * Cuts
+    //  * makeSeamless
+    //  * Concatenation?
     // ChartManager (metadata manipulation)
     // StepManiaDirectory (installation)
     // Startup videos (StepManiaDirectory / VideoManager)
