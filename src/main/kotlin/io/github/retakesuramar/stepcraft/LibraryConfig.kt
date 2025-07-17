@@ -55,26 +55,31 @@ class LibraryConfig(
         return resultSet.toList()
     }
 
+    // Note that if any video needs to be reproduced, they all need to be reproduced and concatenated
+    private fun anyVideoNeedsToBeReproduced(
+        existingVideoSources: List<VideoSourceDto>,
+        currentVideoSources: List<VideoSourceDto>
+    ) = currentVideoSources.any { currentSource ->
+        val existingSource = existingVideoSources.firstOrNull{ it.hasSameSourceAs(currentSource) }
+        return (existingSource == null)
+                || (existingSource.speedMod != currentSource.speedMod)
+                || (existingSource.cuts != currentSource.cuts)
+                || (existingSource.makeSeamless != currentSource.makeSeamless)
+    }
+
     fun getVideoSourcesToProduce(): Map<String,List<VideoSourceDto>> {
-        val resultMap = mutableMapOf<String, MutableList<VideoSourceDto>>()
+        val resultMap = mutableMapOf<String, List<VideoSourceDto>>()
         for (song in config.songs) {
             val existingSong = getBaselineSong(song)
-            if (existingSong == null) {
-                val newSources = song.videoOverride?.sources.orEmpty()
-                resultMap.getOrPut(song.id){mutableListOf()}.addAll(newSources)
-                continue
-            }
-            for (source in song.videoOverride?.sources?.filter{it.url != null}.orEmpty()) {
-                val existingSource = existingSong.videoOverride?.sources?.firstOrNull{it.url == source.url}
-                if ((existingSource == null)
-                    || (existingSource.speedMod != source.speedMod)
-                    || (existingSource.cuts != source.cuts)
-                    || (existingSource.makeSeamless != source.makeSeamless)) {
-                    resultMap.getOrPut(song.id){mutableListOf()}.add(source)
-                }
+            val currentVideoSources = song.videoOverride?.sources.orEmpty()
+            if (currentVideoSources.isEmpty()) continue
+            val existingVideoSources = existingSong?.videoOverride?.sources.orEmpty()
+            if ((existingVideoSources.isEmpty())
+                || (anyVideoNeedsToBeReproduced(existingVideoSources, currentVideoSources))) {
+                resultMap.put(song.id, currentVideoSources)
             }
         }
-        return resultMap.mapValues { it.value.toList() }.toMap()
+        return resultMap.toMap()
     }
 
     fun getVideoUrlsToDownload(videoSourcesToProduce: Map<String,List<VideoSourceDto>>)
