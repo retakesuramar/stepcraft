@@ -2,7 +2,6 @@ package io.github.retakesuramar.stepcraft
 
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 
 class StepCraftDirectory {
@@ -80,7 +79,7 @@ class StepCraftDirectory {
 
     fun decompressSimfiles(simfiles: List<SimfileSource>) {
         for (simfile in simfiles) {
-            val zipFilename = DownloadManager.getFilename(simfile)
+            val zipFilename = DownloadManager.getSimfileFilename(simfile)
             val zipFile = cacheDirectory.resolve(zipFilename)
             if (!Files.exists(zipFile)) {
                 logger.error("Could not find downloaded ZIP file $zipFilename")

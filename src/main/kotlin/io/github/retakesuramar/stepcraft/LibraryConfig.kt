@@ -2,7 +2,6 @@ package io.github.retakesuramar.stepcraft
 
 import io.github.retakesuramar.stepcraft.json_model.*
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -14,18 +13,6 @@ class LibraryConfig(
 
     private val config = parseJson(configFilePath)
     private val baselineConfig = baselineConfigFilePath?.let{parseJson(it)}
-    private val zivMap = baselineConfig?.songs?.asSequence()
-        ?.mapNotNull {
-            if (it.source.sourceType == SimfileSourceType.ZIV) {
-                Pair(it.source.zivId, it)
-            } else null
-        }?.toMap() ?: emptyMap()
-    private val ddrukMap = baselineConfig?.songs?.asSequence()
-        ?.mapNotNull {
-            if (it.source.sourceType == SimfileSourceType.DDRUK) {
-                Pair(it.source.ddrukPackName + "_" + it.source.ddrukSongName, it)
-            } else null
-        }?.toMap() ?: emptyMap()
 
     private fun parseJson(configFilePath: String): LibraryConfigDto {
         val rawLines = Files.readAllLines(Path.of(configFilePath))
@@ -45,15 +32,13 @@ class LibraryConfig(
         )
     }
 
+    private fun getBaselineSong(song: SongDto) = baselineConfig?.songs?.firstOrNull{it.id == song.id}
+
     fun getSimfilesToDownload(): List<SimfileSource> {
         val resultSet = mutableSetOf<SimfileSource>()
         for (song in config.songs) {
-            val existingSong = if (song.source.sourceType == SimfileSourceType.ZIV) {
-                zivMap[song.source.zivId]
-            } else {
-                ddrukMap[song.source.ddrukPackName + "_" + song.source.ddrukSongName]
-            }
-            if (existingSong == null) {
+            val existingSong = getBaselineSong(song)
+            if ((existingSong == null) || (existingSong.source != song.source)) {
                 resultSet.add(simfileSourceDtoToDomain(song.source))
                 continue
             }
@@ -70,16 +55,13 @@ class LibraryConfig(
         return resultSet.toList()
     }
 
-    fun getVideoUrlsToDownload(): List<String> {
-        val resultSet = mutableSetOf<String>()
+    fun getVideoSourcesToProduce(): Map<String,List<VideoSourceDto>> {
+        val resultMap = mutableMapOf<String, MutableList<VideoSourceDto>>()
         for (song in config.songs) {
-            val existingSong = if (song.source.sourceType == SimfileSourceType.ZIV) {
-                zivMap[song.source.zivId]
-            } else {
-                ddrukMap[song.source.ddrukPackName + "_" + song.source.ddrukSongName]
-            }
+            val existingSong = getBaselineSong(song)
             if (existingSong == null) {
-                resultSet.addAll(song.videoOverride?.sources?.mapNotNull{it.url}.orEmpty())
+                val newSources = song.videoOverride?.sources.orEmpty()
+                resultMap.getOrPut(song.id){mutableListOf()}.addAll(newSources)
                 continue
             }
             for (source in song.videoOverride?.sources?.filter{it.url != null}.orEmpty()) {
@@ -88,12 +70,15 @@ class LibraryConfig(
                     || (existingSource.speedMod != source.speedMod)
                     || (existingSource.cuts != source.cuts)
                     || (existingSource.makeSeamless != source.makeSeamless)) {
-                    resultSet.add(source.url!!)
+                    resultMap.getOrPut(song.id){mutableListOf()}.add(source)
                 }
             }
         }
-        return resultSet.toList()
+        return resultMap.mapValues { it.value.toList() }.toMap()
     }
+
+    fun getVideoUrlsToDownload(videoSourcesToProduce: Map<String,List<VideoSourceDto>>)
+        = videoSourcesToProduce.values.flatten().mapNotNull { it.url }.toSet()
 
     private fun logAndError(message: String): Nothing {
         logger.error(message)

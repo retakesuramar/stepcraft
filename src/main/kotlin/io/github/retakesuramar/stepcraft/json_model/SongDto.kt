@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class SongDto(
+    val id: String,
     val source: SimfileSourceDto,
     val groups: Map<String,String>,
     val titleOverride: String?,

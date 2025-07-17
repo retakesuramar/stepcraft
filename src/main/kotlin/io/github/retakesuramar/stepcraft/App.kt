@@ -27,20 +27,24 @@ private suspend fun process() {
         baselineConfigFilePath = scDir.getBaselineLibraryConfigPath()?.toString()
     )
     val simfilesToDownload = libraryConfig.getSimfilesToDownload()
+    val videosToProduce = libraryConfig.getVideoSourcesToProduce()
     val downloadMgr = DownloadManager(
         scDir,
         simfilesToDownload,
-        libraryConfig.getVideoUrlsToDownload()
+        libraryConfig.getVideoUrlsToDownload(videosToProduce)
     )
     downloadMgr.downloadAll()
 
     scDir.clearStaging()
     scDir.decompressSimfiles(simfilesToDownload)
 
-    // VideoManager (production - produced videos go into the staging)
-    //  * Cuts
+    // VideoManager (production - produced videos go into a staging subdir - files named according to the song ID)
+    //  * cuts
     //  * makeSeamless
-    //  * Concatenation?
+    // Prepare staging directory (maybe in StepManiaDirectory?)
+    //  * Rename any staging directories according to the song ID, unless they are part of a audioFromOtherSource or otherSimfile, in which case duplicate
+    //  * For any song that's going to be modified which was not downloaded, create the dir and copy files from outfox
+    //  * We may need some staging subdirs such as /staging/outputSongs, /staging/downloaded, /staging/producedVideos
     // ChartManager (metadata manipulation)
     // StepManiaDirectory (installation)
     // Startup videos (StepManiaDirectory / VideoManager)

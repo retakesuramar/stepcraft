@@ -4,14 +4,12 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.nio.file.Files
-import java.nio.file.Path
 import kotlinx.coroutines.future.asDeferred
 
 class DownloadManager(
     private val stepCraftDirectory: StepCraftDirectory,
     private val simfilesToDownload: List<SimfileSource>,
-    private val videoUrlsToDownload: List<String>,
+    private val videoUrlsToDownload: Set<String>,
 ) {
     private val logger = getLogger(this)
 
@@ -20,22 +18,10 @@ class DownloadManager(
         is SimfileSource.DdrukSource -> TODO()
     }
 
-    private fun getFilenameFromVideoUrl(videoUrl: String): String? {
-        for ((host,regexes) in VIDEO_ID_REGEXES) {
-            for (regex in regexes) {
-                val match = regex.find(videoUrl)
-                if (match != null) {
-                    return "$host-${match.groupValues[1]}.mp4"
-                }
-            }
-        }
-        return null
-    }
-
     suspend fun downloadAll() {
         val client = HttpClient.newBuilder().build()
         for (source in simfilesToDownload) {
-            val destFile = stepCraftDirectory.getDestFile(getFilename(source)) ?: continue
+            val destFile = stepCraftDirectory.getDestFile(getSimfileFilename(source)) ?: continue
             val url = getUrl(source)
             val request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
@@ -74,9 +60,21 @@ class DownloadManager(
             )
         )
 
-        fun getFilename(simfileSource: SimfileSource) = when (simfileSource) {
+        fun getSimfileFilename(simfileSource: SimfileSource) = when (simfileSource) {
             is SimfileSource.ZivSource -> "${simfileSource.zivId}.zip"
             is SimfileSource.DdrukSource -> TODO()
+        }
+
+        fun getFilenameFromVideoUrl(videoUrl: String): String? {
+            for ((host,regexes) in VIDEO_ID_REGEXES) {
+                for (regex in regexes) {
+                    val match = regex.find(videoUrl)
+                    if (match != null) {
+                        return "$host-${match.groupValues[1]}.mp4"
+                    }
+                }
+            }
+            return null
         }
     }
 }
