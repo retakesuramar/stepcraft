@@ -13,7 +13,6 @@ class StepCraftDirectory {
     private val stockRoomDirectory = workspaceDirectory.resolve("stockroom")
     private val stagingDirectory = workspaceDirectory.resolve("staging")
     private val videoOutputDirectory = workspaceDirectory.resolve("video-output")
-    private val baselineLibraryConfig = stepCraftDirectory.resolve("baseline-library-config.json")
 
     val globalProperties = GlobalProperties(stepCraftDirectory.resolve("global.properties"))
 
@@ -33,8 +32,6 @@ class StepCraftDirectory {
 
         return globalProperties.checkInstallation()
     }
-
-    fun getBaselineLibraryConfigPath() = baselineLibraryConfig.takeIf{Files.exists(it) && !Files.isDirectory(it)}
 
     fun getCacheFileIfNotExists(filename: String) = cacheDirectory.takeIf{Files.exists(it) && Files.isDirectory(it)}
         ?.resolve(filename)

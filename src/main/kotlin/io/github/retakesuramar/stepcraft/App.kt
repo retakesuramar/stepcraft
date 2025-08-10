@@ -1,17 +1,23 @@
 package io.github.retakesuramar.stepcraft
 
+import io.klogging.NoCoLogger
 import kotlinx.coroutines.runBlocking
 
 fun main(args: Array<String>) {
     configureLogging()
+    val logger = getLogger("AppKt")
 
-    runBlocking {process()}
+    if (args.isEmpty()) {
+        logger.error("Must specify IDs to process, or 'all'")
+    } else {
+        val specificIds = if (args.singleOrNull() == "all") emptyList() else args.toList()
+        runBlocking { process(specificIds, logger) }
+    }
 
     Thread.sleep(100) // Give logs time to write
 }
 
-private suspend fun process() {
-    val logger = getLogger("AppKt")
+private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     val scDir = StepCraftDirectory()
     if (!scDir.checkInstallation()) return
     val globalProperties = scDir.globalProperties
@@ -29,7 +35,7 @@ private suspend fun process() {
 
     val libraryConfig = LibraryConfig(
         configFilePath = configFilePath,
-        baselineConfigFilePath = scDir.getBaselineLibraryConfigPath()?.toString()
+        specificIds = specificIds
     )
     val simfilesToDownload = libraryConfig.getSimfilesToDownload()
     val videosToProduce = libraryConfig.getVideoSourcesToProduce()

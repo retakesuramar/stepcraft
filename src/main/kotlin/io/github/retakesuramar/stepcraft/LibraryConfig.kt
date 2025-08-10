@@ -7,20 +7,24 @@ import java.nio.file.Path
 
 class LibraryConfig(
     configFilePath: String,
-    baselineConfigFilePath: String?
+    specificIds: List<String>
 ) {
     private val logger = getLogger(this)
 
-    private val config = parseJson(configFilePath)
-    private val baselineConfig = baselineConfigFilePath?.let{parseJson(it)}
+    private val config = parseAndFilterJson(configFilePath, specificIds)
 
-    private fun parseJson(configFilePath: String): LibraryConfigDto {
+    private fun parseAndFilterJson(configFilePath: String, specificIds: List<String>): LibraryConfigDto {
         val rawLines = Files.readAllLines(Path.of(configFilePath))
         val linesWithoutComments = rawLines.filter {
             !it.contains("//")
                 || !it.substringBefore("//").isBlank()
         }
-        return Json.decodeFromString<LibraryConfigDto>(linesWithoutComments.joinToString("\n"))
+        val libraryConfig = Json.decodeFromString<LibraryConfigDto>(linesWithoutComments.joinToString("\n"))
+        return if (specificIds.isNotEmpty()) {
+            libraryConfig.copy(
+                songs = libraryConfig.songs.filter { specificIds.contains(it.id) }
+            )
+        } else libraryConfig
     }
 
     private fun simfileSourceDtoToDomain(dto: SimfileSourceDto) = if (dto.sourceType == SimfileSourceType.ZIV) {
@@ -32,21 +36,15 @@ class LibraryConfig(
         )
     }
 
-    private fun getBaselineSong(song: SongDto) = baselineConfig?.songs?.firstOrNull{it.id == song.id}
-
     fun getSimfilesToDownload(): List<SimfileSource> {
         val resultSet = mutableSetOf<SimfileSource>()
         for (song in config.songs) {
-            val existingSong = getBaselineSong(song)
-            if ((existingSong == null) || (existingSong.source != song.source)) {
-                resultSet.add(simfileSourceDtoToDomain(song.source))
-                continue
-            }
-            if ((song.audioFromOtherSource != null) && (existingSong.audioFromOtherSource != song.audioFromOtherSource)) {
+            resultSet.add(simfileSourceDtoToDomain(song.source))
+            if (song.audioFromOtherSource != null) {
                 resultSet.add(simfileSourceDtoToDomain(song.audioFromOtherSource))
             }
             val fromVideos = song.videoOverride?.sources?.mapNotNull{it.otherSimfile}
-            if ((fromVideos?.isEmpty() == false) && (existingSong.videoOverride != song.videoOverride)) {
+            if (fromVideos?.isEmpty() == false) {
                 fromVideos.forEach {
                     resultSet.add(simfileSourceDtoToDomain(it))
                 }
@@ -55,29 +53,11 @@ class LibraryConfig(
         return resultSet.toList()
     }
 
-    // Note that if any video needs to be reproduced, they all need to be reproduced and concatenated
-    private fun anyVideoNeedsToBeReproduced(
-        existingVideoSources: List<VideoSourceDto>,
-        currentVideoSources: List<VideoSourceDto>
-    ) = currentVideoSources.any { currentSource ->
-        val existingSource = existingVideoSources.firstOrNull{ it.hasSameSourceAs(currentSource) }
-        return (existingSource == null)
-                || (existingSource.speedMod != currentSource.speedMod)
-                || (existingSource.cuts != currentSource.cuts)
-                || (existingSource.makeSeamless != currentSource.makeSeamless)
-    }
-
     fun getVideoSourcesToProduce(): Map<String,List<VideoSourceDto>> {
         val resultMap = mutableMapOf<String, List<VideoSourceDto>>()
         for (song in config.songs) {
-            val existingSong = getBaselineSong(song)
-            val currentVideoSources = song.videoOverride?.sources.orEmpty()
-            if (currentVideoSources.isEmpty()) continue
-            val existingVideoSources = existingSong?.videoOverride?.sources.orEmpty()
-            if ((existingVideoSources.isEmpty())
-                || (anyVideoNeedsToBeReproduced(existingVideoSources, currentVideoSources))) {
-                resultMap.put(song.id, currentVideoSources)
-            }
+            val videoSources = song.videoOverride?.sources.orEmpty()
+            if (videoSources.isNotEmpty()) resultMap.put(song.id, videoSources)
         }
         return resultMap.toMap()
     }
