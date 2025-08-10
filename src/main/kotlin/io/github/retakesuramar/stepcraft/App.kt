@@ -60,9 +60,9 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     )
     videoManager.produceVideos()
 
-    // Prepare staging directory (maybe in SongsOutputDirectory?)
+    // Need an early step to check if any song ID directories exist under songs output dir and refuse to continue
+    // Prepare staging directory (maybe in StepCraftDirectory?)
     //  * Rename any staging directories according to the song ID, unless they are part of a audioFromOtherSource or otherSimfile, in which case duplicate
-    //  * For any song that's going to be modified which was not downloaded, create the dir and copy files from outfox
     // ChartManager (metadata manipulation)
     // SongsOutputDirectory (installation)
     // Startup videos (StartupVideoDirectory)
