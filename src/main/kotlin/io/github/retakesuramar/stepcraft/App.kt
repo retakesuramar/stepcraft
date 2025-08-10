@@ -1,7 +1,6 @@
 package io.github.retakesuramar.stepcraft
 
 import kotlinx.coroutines.runBlocking
-import kotlin.math.log
 
 fun main(args: Array<String>) {
     configureLogging()
@@ -22,6 +21,12 @@ private suspend fun process() {
         logger.error("Config file path needs to be specified in global properties")
         return
     }
+    val songsOutputDir = globalProperties.getSongsOutputDir()
+    if (songsOutputDir == null) {
+        logger.error("Output directory needs to be specified in global properties")
+        return
+    }
+
     val libraryConfig = LibraryConfig(
         configFilePath = configFilePath,
         baselineConfigFilePath = scDir.getBaselineLibraryConfigPath()?.toString()
@@ -35,19 +40,26 @@ private suspend fun process() {
     )
     downloadMgr.downloadAll()
 
-    scDir.clearStaging()
+    scDir.clearWorkspace()
     scDir.decompressSimfiles(simfilesToDownload)
 
-    // VideoManager (production - produced videos go into a staging subdir - files named according to the song ID)
-    //  * cuts
-    //  * makeSeamless
-    // Prepare staging directory (maybe in StepManiaDirectory?)
+    val externalDirectoryManager = ExternalDirectoryManager(
+        songsOutputDirectoryPathString = songsOutputDir,
+        stockVideoDirectoryPathString = globalProperties.getStockVideoDir()
+    )
+    val videoManager = VideoManager(
+        stepCraftDirectory = scDir,
+        externalDirectoryManager = externalDirectoryManager,
+        videoSourcesToProduce = videosToProduce
+    )
+    videoManager.produceVideos()
+
+    // Prepare staging directory (maybe in SongsOutputDirectory?)
     //  * Rename any staging directories according to the song ID, unless they are part of a audioFromOtherSource or otherSimfile, in which case duplicate
     //  * For any song that's going to be modified which was not downloaded, create the dir and copy files from outfox
-    //  * We may need some staging subdirs such as /staging/outputSongs, /staging/downloaded, /staging/producedVideos
     // ChartManager (metadata manipulation)
-    // StepManiaDirectory (installation)
-    // Startup videos (StepManiaDirectory / VideoManager)
+    // SongsOutputDirectory (installation)
+    // Startup videos (StartupVideoDirectory)
     // Cleanup (of staging area)
 
     logger.debug("finished the process")

@@ -12,8 +12,8 @@ class GlobalProperties(private val propertiesFile: Path) {
             return false
         }
         val lines = Files.readAllLines(propertiesFile)
-        if (!lines.any{it.startsWith(Key.OUTFOX_DIR.internalName + "=")}) {
-            logger.error("${Key.OUTFOX_DIR.internalName} not found in ${propertiesFile}")
+        if (!lines.any{it.startsWith(Key.SONGS_OUTPUT_DIR.internalName + "=")}) {
+            logger.error("${Key.SONGS_OUTPUT_DIR.internalName} not found in ${propertiesFile}")
             return false
         }
          if (!lines.any{it.startsWith(Key.LIBRARY_CONFIG_PATH.internalName + "=")}) {
@@ -21,16 +21,18 @@ class GlobalProperties(private val propertiesFile: Path) {
             return false
         }
         return true
-   }
+    }
 
-   private fun getProperty(keyName: String) = Files.readAllLines(propertiesFile)
-       .firstOrNull{it.startsWith("$keyName=")}
-       ?.substringAfter("=")
-   fun getOutfoxDir() = getProperty(Key.OUTFOX_DIR.internalName)
-   fun getLibraryConfigPath() = getProperty(Key.LIBRARY_CONFIG_PATH.internalName)
+    private fun getProperty(keyName: String) = Files.readAllLines(propertiesFile)
+        .firstOrNull{it.startsWith("$keyName=")}
+        ?.substringAfter("=")
+    fun getSongsOutputDir() = getProperty(Key.SONGS_OUTPUT_DIR.internalName)
+    fun getLibraryConfigPath() = getProperty(Key.LIBRARY_CONFIG_PATH.internalName)
+    fun getStockVideoDir() = getProperty(Key.STOCK_VIDEO_DIR.internalName)
 
     private enum class Key(val internalName: String) {
-        OUTFOX_DIR("OUTFOX_DIR"),
-        LIBRARY_CONFIG_PATH("LIBRARY_CONFIG_PATH")
+        SONGS_OUTPUT_DIR("SONGS_OUTPUT_DIR"),
+        LIBRARY_CONFIG_PATH("LIBRARY_CONFIG_PATH"),
+        STOCK_VIDEO_DIR("STOCK_VIDEO_DIR")
     }
 }

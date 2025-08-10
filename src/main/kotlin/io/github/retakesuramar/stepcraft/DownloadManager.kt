@@ -21,7 +21,7 @@ class DownloadManager(
     suspend fun downloadAll() {
         val client = HttpClient.newBuilder().build()
         for (source in simfilesToDownload) {
-            val destFile = stepCraftDirectory.getDestFile(getSimfileFilename(source)) ?: continue
+            val destFile = stepCraftDirectory.getCacheFileIfNotExists(getSimfileFilename(source)) ?: continue
             val url = getUrl(source)
             val request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
@@ -38,7 +38,7 @@ class DownloadManager(
                 logger.error("Unexpected video URL $url")
                 continue
             }
-            val destFile = stepCraftDirectory.getDestFile(filename) ?: continue
+            val destFile = stepCraftDirectory.getCacheFileIfNotExists(filename) ?: continue
             val downloadLogFile = stepCraftDirectory.getVideoDownloadLogFile(filename)
             val command = """
                 yt-dlp -f "bv[height<=600]" -o $destFile "$url" > $downloadLogFile

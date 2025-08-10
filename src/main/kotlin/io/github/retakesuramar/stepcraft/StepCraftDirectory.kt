@@ -9,7 +9,10 @@ class StepCraftDirectory {
     private val stepCraftDirectory = Path.of(System.getProperty("user.home")).resolve(".stepcraft")
     private val cacheDirectory = stepCraftDirectory.resolve("cache")
     private val downloadLogDirectory = stepCraftDirectory.resolve("download-logs")
-    private val stagingDirectory = stepCraftDirectory.resolve("staging")
+    private val workspaceDirectory = stepCraftDirectory.resolve("workspace")
+    private val stockRoomDirectory = workspaceDirectory.resolve("stockroom")
+    private val stagingDirectory = workspaceDirectory.resolve("staging")
+    private val videoOutputDirectory = workspaceDirectory.resolve("video-output")
     private val baselineLibraryConfig = stepCraftDirectory.resolve("baseline-library-config.json")
 
     val globalProperties = GlobalProperties(stepCraftDirectory.resolve("global.properties"))
@@ -33,9 +36,13 @@ class StepCraftDirectory {
 
     fun getBaselineLibraryConfigPath() = baselineLibraryConfig.takeIf{Files.exists(it) && !Files.isDirectory(it)}
 
-    fun getDestFile(filename: String) = cacheDirectory.takeIf{Files.exists(it) && !Files.isDirectory(it)}
+    fun getCacheFileIfNotExists(filename: String) = cacheDirectory.takeIf{Files.exists(it) && Files.isDirectory(it)}
         ?.resolve(filename)
         ?.takeIf{!Files.exists(it)}
+
+    fun getCacheFileIfExists(filename: String) = cacheDirectory.takeIf{Files.exists(it) && Files.isDirectory(it)}
+        ?.resolve(filename)
+        ?.takeIf{Files.exists(it)}
 
     fun getVideoDownloadLogFile(videoFilename: String) : Path {
         val logfile = downloadLogDirectory.resolve("vdl-$videoFilename.log")
@@ -45,11 +52,14 @@ class StepCraftDirectory {
         return logfile
     }
 
-    fun clearStaging() {
-        if (Files.exists(stagingDirectory)) {
-            Files.delete(stagingDirectory)
+    fun clearWorkspace() {
+        if (Files.exists(workspaceDirectory)) {
+            Files.delete(workspaceDirectory)
         }
+        Files.createDirectory(workspaceDirectory)
+        Files.createDirectory(stockRoomDirectory)
         Files.createDirectory(stagingDirectory)
+        Files.createDirectory(videoOutputDirectory)
     }
 
     private fun unzip(zipFilePath: Path, targetDir: Path) {
@@ -90,11 +100,13 @@ class StepCraftDirectory {
                 error("Cannot handle DDRUK sources yet")
             }
             val targetDirectoryName = simfile.zivId.toString()
-            val targetDirectory = stagingDirectory.resolve(targetDirectoryName)
+            val targetDirectory = stockRoomDirectory.resolve(targetDirectoryName)
             if (!Files.exists(targetDirectory)) {
                 Files.createDirectory(targetDirectory)
             }
             unzip(zipFile, targetDirectory)
         }
     }
+
+    fun getVideoOutputFile(filename: String) = videoOutputDirectory.resolve(filename)
 }
