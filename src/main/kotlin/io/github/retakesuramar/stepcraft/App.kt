@@ -37,6 +37,15 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         configFilePath = configFilePath,
         specificIds = specificIds
     )
+    val externalDirectoryManager = ExternalDirectoryManager(
+        songsOutputDirectoryPathString = songsOutputDir,
+        stockVideoDirectoryPathString = globalProperties.getStockVideoDir()
+    )
+    externalDirectoryManager.firstExistingSongDirectory(libraryConfig.getAllSongDirectoryPairs())?.let {
+        logger.error("Song $it (and possibly others) already exist in the output. Delete them or specify a different output directory")
+        return@process
+    }
+
     val simfilesToDownload = libraryConfig.getSimfilesToDownload()
     val videosToProduce = libraryConfig.getVideoSourcesToProduce()
     val downloadMgr = DownloadManager(
@@ -49,10 +58,6 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     scDir.clearWorkspace()
     scDir.decompressSimfiles(simfilesToDownload)
 
-    val externalDirectoryManager = ExternalDirectoryManager(
-        songsOutputDirectoryPathString = songsOutputDir,
-        stockVideoDirectoryPathString = globalProperties.getStockVideoDir()
-    )
     val videoManager = VideoManager(
         stepCraftDirectory = scDir,
         externalDirectoryManager = externalDirectoryManager,
@@ -60,7 +65,6 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     )
     videoManager.produceVideos()
 
-    // Need an early step to check if any song ID directories exist under songs output dir and refuse to continue
     // Prepare staging directory (maybe in StepCraftDirectory?)
     //  * Rename any staging directories according to the song ID, unless they are part of a audioFromOtherSource or otherSimfile, in which case duplicate
     // ChartManager (metadata manipulation)

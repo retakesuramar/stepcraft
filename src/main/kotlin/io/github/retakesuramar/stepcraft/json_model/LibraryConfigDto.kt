@@ -6,5 +6,6 @@ import kotlinx.serialization.Serializable
 data class LibraryConfigDto(
     val schemaVersion: Int,
     val fileStructureVersion: Int,
-    val songs: List<SongDto>
+    val songs: List<SongDto>,
+    val defaultGroupDimension: String
 )

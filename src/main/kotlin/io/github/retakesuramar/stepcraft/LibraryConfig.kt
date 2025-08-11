@@ -65,6 +65,8 @@ class LibraryConfig(
     fun getVideoUrlsToDownload(videoSourcesToProduce: Map<String,List<VideoSourceDto>>)
         = videoSourcesToProduce.values.flatten().mapNotNull { it.url }.toSet()
 
+    fun getAllSongDirectoryPairs() = config.songs.map{Pair(it.groups[config.defaultGroupDimension]!!,it.id)}
+
     private fun logAndError(message: String): Nothing {
         logger.error(message)
         error(message)
