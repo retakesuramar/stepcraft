@@ -1,6 +1,6 @@
 package io.github.retakesuramar.stepcraft.json_model
 
-import io.github.retakesuramar.stepcraft.VideoSourceType
+import io.github.retakesuramar.stepcraft.json_model.VideoSourceType
 import kotlinx.serialization.Serializable
 
 @Serializable

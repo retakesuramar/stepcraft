@@ -1,6 +1,12 @@
 package io.github.retakesuramar.stepcraft
 
-import io.github.retakesuramar.stepcraft.json_model.*
+import io.github.retakesuramar.stepcraft.domain_model.SimfileSource
+import io.github.retakesuramar.stepcraft.domain_model.VideoSource
+import io.github.retakesuramar.stepcraft.domain_model.VideoSourceOrigin
+import io.github.retakesuramar.stepcraft.json_model.LibraryConfigDto
+import io.github.retakesuramar.stepcraft.json_model.SimfileSourceDto
+import io.github.retakesuramar.stepcraft.json_model.SimfileSourceType
+import io.github.retakesuramar.stepcraft.json_model.VideoSourceDto
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
@@ -11,7 +17,7 @@ class LibraryConfig(
 ) {
     private val logger = getLogger(this)
 
-    private val config = parseAndFilterJson(configFilePath, specificIds)
+    private val config = LibraryConfigMapper.mapDtoToDomain(parseAndFilterJson(configFilePath, specificIds))
 
     private fun parseAndFilterJson(configFilePath: String, specificIds: List<String>): LibraryConfigDto {
         val rawLines = Files.readAllLines(Path.of(configFilePath))
@@ -27,34 +33,25 @@ class LibraryConfig(
         } else libraryConfig
     }
 
-    private fun simfileSourceDtoToDomain(dto: SimfileSourceDto) = if (dto.sourceType == SimfileSourceType.ZIV) {
-        SimfileSource.ZivSource(dto.zivId ?: logAndError("zivId must not be null"))
-    } else {
-        SimfileSource.DdrukSource(
-            dto.ddrukPackName ?: logAndError("ddrukPackName must not be null"),
-            dto.ddrukSongName ?: logAndError("ddrukSongName must not be null")
-        )
-    }
-
     fun getSimfilesToDownload(): List<SimfileSource> {
         val resultSet = mutableSetOf<SimfileSource>()
         for (song in config.songs) {
-            resultSet.add(simfileSourceDtoToDomain(song.source))
+            resultSet.add(song.source)
             if (song.audioFromOtherSource != null) {
-                resultSet.add(simfileSourceDtoToDomain(song.audioFromOtherSource))
+                resultSet.add(song.audioFromOtherSource)
             }
-            val fromVideos = song.videoOverride?.sources?.mapNotNull{it.otherSimfile}
+            val fromVideos = song.videoOverride?.sources?.map{it.origin}?.filterIsInstance<VideoSourceOrigin.SimfileVideoSource>()?.map{it.otherSimfile}
             if (fromVideos?.isEmpty() == false) {
                 fromVideos.forEach {
-                    resultSet.add(simfileSourceDtoToDomain(it))
+                    resultSet.add(it)
                 }
             }
         }
         return resultSet.toList()
     }
 
-    fun getVideoSourcesToProduce(): Map<String,List<VideoSourceDto>> {
-        val resultMap = mutableMapOf<String, List<VideoSourceDto>>()
+    fun getVideoSourcesToProduce(): Map<String,List<VideoSource>> {
+        val resultMap = mutableMapOf<String, List<VideoSource>>()
         for (song in config.songs) {
             val videoSources = song.videoOverride?.sources.orEmpty()
             if (videoSources.isNotEmpty()) resultMap.put(song.id, videoSources)
@@ -62,13 +59,8 @@ class LibraryConfig(
         return resultMap.toMap()
     }
 
-    fun getVideoUrlsToDownload(videoSourcesToProduce: Map<String,List<VideoSourceDto>>)
-        = videoSourcesToProduce.values.flatten().mapNotNull { it.url }.toSet()
+    fun getVideoUrlsToDownload(videoSourcesToProduce: Map<String,List<VideoSource>>)
+        = videoSourcesToProduce.values.flatten().map{it.origin}.filterIsInstance<VideoSourceOrigin.HostedVideoSource>().map{it.url}.toSet()
 
     fun getAllSongDirectoryPairs() = config.songs.map{Pair(it.groups[config.defaultGroupDimension]!!,it.id)}
-
-    private fun logAndError(message: String): Nothing {
-        logger.error(message)
-        error(message)
-    }
 }

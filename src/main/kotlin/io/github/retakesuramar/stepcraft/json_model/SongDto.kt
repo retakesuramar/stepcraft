@@ -12,6 +12,6 @@ data class SongDto(
     val genreOverride: String?,
     val audioFromOtherSource: SimfileSourceDto?,
     val videoOverride: SongVideoDto?,
-    val introVideo: IntroVideoDto,
+    val introVideo: IntroVideoDto?,
     val convertChart: ConvertChartDto?
 )

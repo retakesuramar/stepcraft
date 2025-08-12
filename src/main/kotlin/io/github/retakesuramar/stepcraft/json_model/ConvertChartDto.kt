@@ -1,6 +1,6 @@
 package io.github.retakesuramar.stepcraft.json_model
 
-import io.github.retakesuramar.stepcraft.ChartFormat
+import io.github.retakesuramar.stepcraft.enums.ChartFormat
 import kotlinx.serialization.Serializable
 
 @Serializable

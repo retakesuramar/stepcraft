@@ -41,7 +41,8 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         songsOutputDirectoryPathString = songsOutputDir,
         stockVideoDirectoryPathString = globalProperties.getStockVideoDir()
     )
-    externalDirectoryManager.firstExistingSongDirectory(libraryConfig.getAllSongDirectoryPairs())?.let {
+    val songDirectoryPairs = libraryConfig.getAllSongDirectoryPairs()
+    externalDirectoryManager.firstExistingSongDirectory(songDirectoryPairs)?.let {
         logger.error("Song $it (and possibly others) already exist in the output. Delete them or specify a different output directory")
         return@process
     }

@@ -1,5 +1,7 @@
 package io.github.retakesuramar.stepcraft
 
+import io.github.retakesuramar.stepcraft.domain_model.SimfileSource
+import io.klogging.NoCoLogger
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -33,7 +35,7 @@ class DownloadManager(
         }
 
         for (url in videoUrlsToDownload) {
-            val filename = getFilenameFromVideoUrl(url)
+            val filename = getFilenameFromVideoUrl(url, logger)
             if (filename == null) {
                 logger.error("Unexpected video URL $url")
                 continue
@@ -65,7 +67,7 @@ class DownloadManager(
             is SimfileSource.DdrukSource -> TODO()
         }
 
-        fun getFilenameFromVideoUrl(videoUrl: String): String? {
+        fun getFilenameFromVideoUrl(videoUrl: String, logger: NoCoLogger): String? {
             for ((host,regexes) in VIDEO_ID_REGEXES) {
                 for (regex in regexes) {
                     val match = regex.find(videoUrl)
@@ -74,6 +76,7 @@ class DownloadManager(
                     }
                 }
             }
+            logger.error("URL did not match any known host: $videoUrl")
             return null
         }
     }

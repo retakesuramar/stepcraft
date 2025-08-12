@@ -1,22 +1,24 @@
 package io.github.retakesuramar.stepcraft
 
+import io.github.retakesuramar.stepcraft.domain_model.VideoSource
+import io.github.retakesuramar.stepcraft.domain_model.VideoSourceOrigin
 import io.github.retakesuramar.stepcraft.json_model.VideoSourceDto
+import io.github.retakesuramar.stepcraft.json_model.VideoSourceType
 import java.nio.file.Files
 import java.nio.file.Path
 
 class VideoManager(
     private val stepCraftDirectory: StepCraftDirectory,
     private val externalDirectoryManager: ExternalDirectoryManager,
-    private val videoSourcesToProduce: Map<String,List<VideoSourceDto>>
+    private val videoSourcesToProduce: Map<String,List<VideoSource>>
 ) {
     private val logger = getLogger(this)
 
-    private fun getSourcePath(videoSourceDto: VideoSourceDto) = when (videoSourceDto.sourceType) {
-        VideoSourceType.HOSTED_VIDEO -> videoSourceDto.url
-            ?.let{ DownloadManager.getFilenameFromVideoUrl(it) }
+    private fun getSourcePath(videoSource: VideoSource) = when (videoSource.origin) {
+        is VideoSourceOrigin.HostedVideoSource -> DownloadManager.getFilenameFromVideoUrl(videoSource.origin.url, logger)
             ?.let{ stepCraftDirectory.getCacheFileIfExists(it) }
-        VideoSourceType.STOCK -> externalDirectoryManager.getStockVideo(videoSourceDto)
-        VideoSourceType.OTHER_SIMFILE -> TODO("Needs to parse metadata to achieve this")
+        is VideoSourceOrigin.StockVideoSource -> externalDirectoryManager.getStockVideo(videoSource.origin)
+        is VideoSourceOrigin.SimfileVideoSource -> TODO("Needs to parse metadata to achieve this")
     }
 
     private fun concatLosslessNoSpaces(inputs: List<Path>, output: Path) {
@@ -57,11 +59,6 @@ class VideoManager(
             }
             val destVideoParts = mutableListOf<Path>()
             for ((index,cut) in videoSource.cuts.orEmpty().withIndex()) {
-                if ((cut.size != 2) || (cut[0] > cut[1])) {
-                    logger.error("Song $id: A cut must have exactly two ascending values")
-                    continue@sources
-                }
-
                 val destFilename = "${id}_$index.mp4"
                 val destPath = stepCraftDirectory.getVideoOutputFile(destFilename)
                 destVideoParts.add(destPath)
@@ -70,8 +67,8 @@ class VideoManager(
                 ProcessBuilder(
                     "ffmpeg",
                     "-i", sourcePath.toString(),
-                    "-ss", cut[0].toString(),
-                    "-to", cut[1].toString(),
+                    "-ss", cut.cutStart.toString(),
+                    "-to", cut.cutEnd.toString(),
                     "-c:v", "libx264",
                     "-an",
                     destPath.toString()
@@ -123,8 +120,5 @@ class VideoManager(
                 }
             }
         }
-
-        // TODO: refactor to use domain objects to avoid so many null checks
-        // (a domain object is a sealed class, such as VideoSource which could be a HostedVideoSource or StockVideoSource etc)
     }
 }

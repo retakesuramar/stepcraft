@@ -1,6 +1,6 @@
 package io.github.retakesuramar.stepcraft.json_model
 
-import io.github.retakesuramar.stepcraft.SimfileSourceType
+import io.github.retakesuramar.stepcraft.json_model.SimfileSourceType
 import kotlinx.serialization.Serializable
 
 @Serializable
