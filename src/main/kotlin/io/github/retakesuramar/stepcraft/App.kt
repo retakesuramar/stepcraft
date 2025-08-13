@@ -37,12 +37,16 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         configFilePath = configFilePath,
         specificIds = specificIds
     )
+    // TODO: Support different group dimensions, probably passed on the command line
+    val groupDimension = libraryConfig.getDefaultGroupDimension()
+    if (!libraryConfig.checkGroupDimensionIsValid(groupDimension)) return
+
     val externalDirectoryManager = ExternalDirectoryManager(
         songsOutputDirectoryPathString = songsOutputDir,
         stockVideoDirectoryPathString = globalProperties.getStockVideoDir()
     )
-    val songDirectoryPairs = libraryConfig.getAllSongDirectoryPairs()
-    externalDirectoryManager.firstExistingSongDirectory(songDirectoryPairs)?.let {
+    val songDirectoryStructure = libraryConfig.getSongDirectoryStructure(groupDimension)
+    externalDirectoryManager.firstExistingSongDirectory(songDirectoryStructure)?.let {
         logger.error("Song $it (and possibly others) already exist in the output. Delete them or specify a different output directory")
         return@process
     }
@@ -66,9 +70,18 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     )
     videoManager.produceVideos()
 
-    // Prepare staging directory (maybe in StepCraftDirectory?)
-    //  * Rename any staging directories according to the song ID, unless they are part of a audioFromOtherSource or otherSimfile, in which case duplicate
+    val needToDuplicate = libraryConfig.checkIfNeedToDuplicate(simfilesToDownload.toSet())
+    scDir.addSongsToStaging(songDirectoryStructure, needToDuplicate)
+
     // ChartManager (metadata manipulation)
+    //  - title/artist/genre override
+    //  - video override for actual video
+    //  - video override: chart offset
+    //  - video override: speed mod
+    //  - video override: video offset
+    //  - video override: loop
+    //  - convert chart
+    //  - audio from other source
     // SongsOutputDirectory (installation)
     // Startup videos (StartupVideoDirectory)
     // Cleanup (of staging area)

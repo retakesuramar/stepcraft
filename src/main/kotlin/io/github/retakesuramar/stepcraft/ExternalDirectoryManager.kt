@@ -1,5 +1,6 @@
 package io.github.retakesuramar.stepcraft
 
+import io.github.retakesuramar.stepcraft.domain_model.SimfileSource
 import io.github.retakesuramar.stepcraft.domain_model.VideoSource
 import io.github.retakesuramar.stepcraft.domain_model.VideoSourceOrigin
 import io.github.retakesuramar.stepcraft.json_model.VideoSourceDto
@@ -20,6 +21,19 @@ class ExternalDirectoryManager(
         songDirectoryPairs: List<Pair<String,String>> // (group,id)
     ) : String? {
         for ((group,id) in songDirectoryPairs) {
+            val existingSongDirectory = songsOutputDirectory.resolve(group).resolve(id)
+            if (Files.exists(existingSongDirectory)) {
+                return id
+            }
+        }
+        return null
+    }
+
+    fun firstExistingSongDirectory(
+        songDirectoryStructure: Map<String,Pair<String, SimfileSource>>
+    ) : String? {
+        for ((group, idAndSource) in songDirectoryStructure) {
+            val (id, _) = idAndSource
             val existingSongDirectory = songsOutputDirectory.resolve(group).resolve(id)
             if (Files.exists(existingSongDirectory)) {
                 return id

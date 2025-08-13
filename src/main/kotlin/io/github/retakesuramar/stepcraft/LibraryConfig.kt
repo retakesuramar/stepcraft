@@ -63,4 +63,36 @@ class LibraryConfig(
         = videoSourcesToProduce.values.flatten().map{it.origin}.filterIsInstance<VideoSourceOrigin.HostedVideoSource>().map{it.url}.toSet()
 
     fun getAllSongDirectoryPairs() = config.songs.map{Pair(it.groups[config.defaultGroupDimension]!!,it.id)}
+
+    fun getDefaultGroupDimension() = config.defaultGroupDimension
+
+    fun checkGroupDimensionIsValid(groupDimension: String): Boolean {
+        val wrongSong = config.songs.firstOrNull{!it.groups.contains(groupDimension)}
+        if (wrongSong != null) {
+            logger.error("Song ${wrongSong.id} has no group for dimension $groupDimension")
+        }
+        return (wrongSong != null)
+    }
+
+    fun getSongDirectoryStructure(groupDimension: String) = config.songs
+        .associate { song ->
+            song.groups[groupDimension]!! to Pair(song.id, song.source)
+        }
+
+    fun checkIfNeedToDuplicate(sources: Set<SimfileSource>): Set<SimfileSource> {
+        val result = mutableSetOf<SimfileSource>()
+        config.songs.forEach { song ->
+            val linkedSimfiles = song.videoOverride?.sources
+                ?.map{it.origin}
+                ?.filterIsInstance<VideoSourceOrigin.SimfileVideoSource>()
+                ?.map{it.otherSimfile}
+                .orEmpty()
+                .toMutableSet()
+            if (song.audioFromOtherSource != null) {
+                linkedSimfiles.add(song.audioFromOtherSource)
+            }
+            result.addAll(linkedSimfiles.intersect(sources))
+        }
+        return result.toSet()
+    }
 }

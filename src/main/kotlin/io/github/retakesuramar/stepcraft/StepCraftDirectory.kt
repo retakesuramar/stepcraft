@@ -93,12 +93,8 @@ class StepCraftDirectory {
                 logger.error("Could not find downloaded ZIP file $zipFilename")
                 continue
             }
-            if (simfile !is SimfileSource.ZivSource) {
-                // DDRUK sources require special code because we need to create separate folders for each song within the pack
-                error("Cannot handle DDRUK sources yet")
-            }
-            val targetDirectoryName = simfile.zivId.toString()
-            val targetDirectory = stockRoomDirectory.resolve(targetDirectoryName)
+            val targetDirectoryRelativePath = simfile.getStockroomDirectoryRelativePath()
+            val targetDirectory = stockRoomDirectory.resolve(targetDirectoryRelativePath)
             if (!Files.exists(targetDirectory)) {
                 Files.createDirectory(targetDirectory)
             }
@@ -107,4 +103,20 @@ class StepCraftDirectory {
     }
 
     fun getVideoOutputFile(filename: String) = videoOutputDirectory.resolve(filename)
+
+    fun addSongsToStaging(
+        songDirectoryStructure: Map<String,Pair<String, SimfileSource>>,
+        needToDuplicate: Set<SimfileSource>
+    ) {
+        for ((group, idAndSource) in songDirectoryStructure) {
+            val (id, source) = idAndSource
+            val sourcePath = stockRoomDirectory.resolve(source.getStockroomDirectoryRelativePath())
+            val destPath = stagingDirectory.resolve(group).resolve(id)
+            if (needToDuplicate.contains(source)) {
+                Files.copy(sourcePath, destPath)
+            } else {
+                Files.move(sourcePath, destPath)
+            }
+        }
+    }
 }
