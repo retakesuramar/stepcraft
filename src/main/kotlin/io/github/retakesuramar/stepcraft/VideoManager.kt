@@ -18,7 +18,7 @@ class VideoManager(
         is VideoSourceOrigin.HostedVideoSource -> DownloadManager.getFilenameFromVideoUrl(videoSource.origin.url, logger)
             ?.let{ stepCraftDirectory.getCacheFileIfExists(it) }
         is VideoSourceOrigin.StockVideoSource -> externalDirectoryManager.getStockVideo(videoSource.origin)
-        is VideoSourceOrigin.SimfileVideoSource -> TODO("Needs to parse metadata to achieve this")
+        is VideoSourceOrigin.SimfileVideoSource -> stepCraftDirectory.getStockroomVideo(videoSource.origin.simfileSource)
     }
 
     private fun concatLosslessNoSpaces(inputs: List<Path>, output: Path) {

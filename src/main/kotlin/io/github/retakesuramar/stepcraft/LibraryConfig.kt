@@ -4,9 +4,6 @@ import io.github.retakesuramar.stepcraft.domain_model.SimfileSource
 import io.github.retakesuramar.stepcraft.domain_model.VideoSource
 import io.github.retakesuramar.stepcraft.domain_model.VideoSourceOrigin
 import io.github.retakesuramar.stepcraft.json_model.LibraryConfigDto
-import io.github.retakesuramar.stepcraft.json_model.SimfileSourceDto
-import io.github.retakesuramar.stepcraft.json_model.SimfileSourceType
-import io.github.retakesuramar.stepcraft.json_model.VideoSourceDto
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
@@ -40,7 +37,7 @@ class LibraryConfig(
             if (song.audioFromOtherSource != null) {
                 resultSet.add(song.audioFromOtherSource)
             }
-            val fromVideos = song.videoOverride?.sources?.map{it.origin}?.filterIsInstance<VideoSourceOrigin.SimfileVideoSource>()?.map{it.otherSimfile}
+            val fromVideos = song.videoOverride?.sources?.map{it.origin}?.filterIsInstance<VideoSourceOrigin.SimfileVideoSource>()?.map{it.simfileSource}
             if (fromVideos?.isEmpty() == false) {
                 fromVideos.forEach {
                     resultSet.add(it)
@@ -62,8 +59,6 @@ class LibraryConfig(
     fun getVideoUrlsToDownload(videoSourcesToProduce: Map<String,List<VideoSource>>)
         = videoSourcesToProduce.values.flatten().map{it.origin}.filterIsInstance<VideoSourceOrigin.HostedVideoSource>().map{it.url}.toSet()
 
-    fun getAllSongDirectoryPairs() = config.songs.map{Pair(it.groups[config.defaultGroupDimension]!!,it.id)}
-
     fun getDefaultGroupDimension() = config.defaultGroupDimension
 
     fun checkGroupDimensionIsValid(groupDimension: String): Boolean {
@@ -82,16 +77,9 @@ class LibraryConfig(
     fun checkIfNeedToDuplicate(sources: Set<SimfileSource>): Set<SimfileSource> {
         val result = mutableSetOf<SimfileSource>()
         config.songs.forEach { song ->
-            val linkedSimfiles = song.videoOverride?.sources
-                ?.map{it.origin}
-                ?.filterIsInstance<VideoSourceOrigin.SimfileVideoSource>()
-                ?.map{it.otherSimfile}
-                .orEmpty()
-                .toMutableSet()
-            if (song.audioFromOtherSource != null) {
-                linkedSimfiles.add(song.audioFromOtherSource)
+            if ((song.audioFromOtherSource != null) && (sources.contains(song.audioFromOtherSource))) {
+                result.add(song.audioFromOtherSource)
             }
-            result.addAll(linkedSimfiles.intersect(sources))
         }
         return result.toSet()
     }
