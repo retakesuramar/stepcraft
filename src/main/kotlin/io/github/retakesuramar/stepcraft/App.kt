@@ -1,5 +1,6 @@
 package io.github.retakesuramar.stepcraft
 
+import io.github.retakesuramar.stepcraft.chart_manager.ChartManager
 import io.klogging.NoCoLogger
 import kotlinx.coroutines.runBlocking
 
@@ -73,6 +74,11 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     val needToDuplicate = libraryConfig.checkIfNeedToDuplicate(simfilesToDownload.toSet())
     scDir.addSongsToStaging(songDirectoryStructure, needToDuplicate)
 
+    val songManipulationList = libraryConfig.getSongManipulations(groupDimension, scDir::getSongStagingDirectory, scDir::getStockroomAudio)
+    val chartManager = ChartManager()
+    for ((songId, songDirectory, songManipulations) in songManipulationList) {
+        chartManager.applyManipulations(songId, songDirectory, songManipulations)
+    }
     // ChartManager (metadata manipulation)
     //  - title/artist/genre override
     //  - video override for actual video

@@ -133,4 +133,21 @@ class StepCraftDirectory {
             videos.firstOrNull()
         }
     }
+
+    fun getStockroomAudio(simfileSource: SimfileSource): Path? {
+        val directoryPath = stockRoomDirectory.resolve(simfileSource.getStockroomDirectoryRelativePath())
+        return Files.newDirectoryStream(directoryPath).use { dirStream ->
+            val audioFiles = dirStream.filter {
+                it.fileName.toString().endsWith(".ogg", ignoreCase = true)
+                        || it.fileName.toString().endsWith(".mp3", ignoreCase = true)
+            }
+            if (audioFiles.size > 1) {
+                logger.error("simfile found with multiple audio files, for example ${audioFiles[0].fileName}")
+            }
+            audioFiles.firstOrNull()
+        }
+    }
+
+    fun getSongStagingDirectory(songId: String, songGroupName: String): Path
+        = stagingDirectory.resolve(songGroupName).resolve(songId)
 }

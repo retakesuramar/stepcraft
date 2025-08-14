@@ -18,18 +18,6 @@ class ExternalDirectoryManager(
         = stockVideoDirectory?.resolve(videoSourceOrigin.videoPack)?.resolve(videoSourceOrigin.videoName)
 
     fun firstExistingSongDirectory(
-        songDirectoryPairs: List<Pair<String,String>> // (group,id)
-    ) : String? {
-        for ((group,id) in songDirectoryPairs) {
-            val existingSongDirectory = songsOutputDirectory.resolve(group).resolve(id)
-            if (Files.exists(existingSongDirectory)) {
-                return id
-            }
-        }
-        return null
-    }
-
-    fun firstExistingSongDirectory(
         songDirectoryStructure: Map<String,Pair<String, SimfileSource>>
     ) : String? {
         for ((group, idAndSource) in songDirectoryStructure) {

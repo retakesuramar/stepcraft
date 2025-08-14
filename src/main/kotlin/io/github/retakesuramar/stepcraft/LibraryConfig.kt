@@ -1,6 +1,7 @@
 package io.github.retakesuramar.stepcraft
 
 import io.github.retakesuramar.stepcraft.domain_model.SimfileSource
+import io.github.retakesuramar.stepcraft.domain_model.SongManipulations
 import io.github.retakesuramar.stepcraft.domain_model.VideoSource
 import io.github.retakesuramar.stepcraft.domain_model.VideoSourceOrigin
 import io.github.retakesuramar.stepcraft.json_model.LibraryConfigDto
@@ -82,5 +83,17 @@ class LibraryConfig(
             }
         }
         return result.toSet()
+    }
+
+    fun getSongManipulations(
+        groupDimension: String,
+        pathResolver: (String,String) -> Path,
+        audioResolver: (SimfileSource) -> Path?
+    ) = config.songs.map { song ->
+        Triple(
+            song.id,
+            pathResolver(song.id, song.groups[groupDimension]!!),
+            SongManipulations.fromSong(song, song.audioFromOtherSource?.let{audioResolver(it)})
+        )
     }
 }
