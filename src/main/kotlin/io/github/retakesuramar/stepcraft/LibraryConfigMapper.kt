@@ -1,6 +1,5 @@
 package io.github.retakesuramar.stepcraft
 
-import io.github.retakesuramar.stepcraft.domain_model.ConvertChart
 import io.github.retakesuramar.stepcraft.domain_model.Cut
 import io.github.retakesuramar.stepcraft.domain_model.IntroVideo
 import io.github.retakesuramar.stepcraft.domain_model.LibraryConfigDO
@@ -68,8 +67,7 @@ object LibraryConfigMapper {
                 genreOverride = songDto.genreOverride,
                 audioFromOtherSource = songDto.audioFromOtherSource?.let{mapSimfileSource(it, songDto.id)},
                 videoOverride = songDto.videoOverride?.let{mapSongVideo(it, songDto.id)},
-                introVideo = songDto.introVideo?.let{IntroVideo(it.offset)},
-                convertChart = songDto.convertChart?.let{ConvertChart(it.convertFrom, it.convertTo)}
+                introVideo = songDto.introVideo?.let{IntroVideo(it.offset)}
             )
         }
         return LibraryConfigDO(

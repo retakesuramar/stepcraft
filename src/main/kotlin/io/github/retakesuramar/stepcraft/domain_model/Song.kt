@@ -9,6 +9,5 @@ data class Song(
     val genreOverride: String?,
     val audioFromOtherSource: SimfileSource?,
     val videoOverride: SongVideo?,
-    val introVideo: IntroVideo?,
-    val convertChart: ConvertChart?
+    val introVideo: IntroVideo?
 )
