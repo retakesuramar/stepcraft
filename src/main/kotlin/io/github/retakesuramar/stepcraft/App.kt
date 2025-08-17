@@ -80,9 +80,11 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         chartManager.applyManipulations(songId, songDirectory, songManipulations)
     }
 
-    // SongsOutputDirectory (installation)
+    val stagingGroupDirectories = scDir.getAllStagingGroupDirectories()
+    externalDirectoryManager.installGroupContents(sourceGroupDirectories = stagingGroupDirectories)
+
     // Startup videos (StartupVideoDirectory)
     // Cleanup (of staging area)
 
-    logger.debug("finished the process")
+    logger.info("finished the process")
 }

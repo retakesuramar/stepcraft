@@ -1,11 +1,10 @@
 package io.github.retakesuramar.stepcraft
 
 import io.github.retakesuramar.stepcraft.domain_model.SimfileSource
-import io.github.retakesuramar.stepcraft.domain_model.VideoSource
 import io.github.retakesuramar.stepcraft.domain_model.VideoSourceOrigin
-import io.github.retakesuramar.stepcraft.json_model.VideoSourceDto
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.isDirectory
 
 class ExternalDirectoryManager(
     songsOutputDirectoryPathString: String,
@@ -28,5 +27,25 @@ class ExternalDirectoryManager(
             }
         }
         return null
+    }
+
+    fun installGroupContents(
+        sourceGroupDirectories: List<Path>
+    ) {
+        for (sourceGroupDirectory in sourceGroupDirectories) {
+            val groupDirectoryName = sourceGroupDirectory.fileName
+            val destGroupDirectory = songsOutputDirectory.resolve(groupDirectoryName)
+            if (!Files.exists(destGroupDirectory)) {
+                Files.createDirectory(destGroupDirectory)
+            }
+            val sourceSongDirectories = Files.newDirectoryStream(sourceGroupDirectory).use { dirStream ->
+                dirStream.filter { it.isDirectory() }
+            }
+            for (sourceSongDirectory in sourceSongDirectories) {
+                val songDirectoryName = sourceSongDirectory.fileName
+                val destSongDirectory = destGroupDirectory.resolve(songDirectoryName)
+                Files.move(sourceSongDirectory, destSongDirectory)
+            }
+        }
     }
 }

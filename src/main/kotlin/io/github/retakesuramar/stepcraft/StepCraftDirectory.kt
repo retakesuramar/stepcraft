@@ -5,6 +5,7 @@ import io.github.retakesuramar.stepcraft.domain_model.SimfileSource
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipInputStream
+import kotlin.io.path.isDirectory
 
 class StepCraftDirectory {
     private val logger = getLogger(this)
@@ -134,4 +135,8 @@ class StepCraftDirectory {
 
     fun getSongStagingDirectory(songId: String, songGroupName: String): Path
         = stagingDirectory.resolve(songGroupName).resolve(songId)
+
+    fun getAllStagingGroupDirectories() = Files.newDirectoryStream(stagingDirectory).use { dirStream ->
+        dirStream.filter { it.isDirectory() }
+    }
 }
