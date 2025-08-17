@@ -1,7 +1,6 @@
-package io.github.retakesuramar.stepcraft.chart_manager
+package io.github.retakesuramar.stepcraft
 
-import io.github.retakesuramar.stepcraft.enums.ChartFormat
-import io.github.retakesuramar.stepcraft.getLogger
+import io.github.retakesuramar.stepcraft.ChartFormat
 import java.nio.file.Files
 import java.nio.file.Path
 

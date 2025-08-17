@@ -1,6 +1,6 @@
 package io.github.retakesuramar.stepcraft
 
-import io.github.retakesuramar.stepcraft.chart_manager.ChartManager
+import io.github.retakesuramar.stepcraft.ChartManager
 import io.klogging.NoCoLogger
 import kotlinx.coroutines.runBlocking
 
@@ -84,6 +84,8 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     externalDirectoryManager.installGroupContents(sourceGroupDirectories = stagingGroupDirectories)
 
     // Startup videos (StartupVideoDirectory)
+    //  - ffmpeg -ss 5 -i input.mp3 -acodec libmp3lame -b:a 192k output.mp3
+    //  - ffmpeg -ss 5 -i input.ogg -acodec libvorbis -q:a 5 output.ogg
     // Cleanup (of staging area)
 
     logger.info("finished the process")

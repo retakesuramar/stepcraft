@@ -1,8 +1,8 @@
-package io.github.retakesuramar.stepcraft.chart_manager
+package io.github.retakesuramar.stepcraft
 
+import io.github.retakesuramar.stepcraft.DwiToSmConverter
 import io.github.retakesuramar.stepcraft.domain_model.SongManipulations
-import io.github.retakesuramar.stepcraft.enums.ChartFormat
-import io.github.retakesuramar.stepcraft.getLogger
+import io.github.retakesuramar.stepcraft.ChartFormat
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.readLines
@@ -134,7 +134,7 @@ class ChartManager {
             logger.error("Cannot proceed, as $songId has missing or duplicate chart")
             return false
         }
-        val (chartFile, chartFormat) = bestChart.let {
+        val (chartFile, _) = bestChart.let {
             val (chartFile, chartFormat) = it
             if (chartFormat == ChartFormat.DWI) {
                 val newChartFile = DwiToSmConverter.convertDwiToSm(chartFile) ?: return false

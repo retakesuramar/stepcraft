@@ -1,6 +1,5 @@
-package io.github.retakesuramar.stepcraft.chart_manager
+package io.github.retakesuramar.stepcraft
 
-import io.github.retakesuramar.stepcraft.getLogger
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption

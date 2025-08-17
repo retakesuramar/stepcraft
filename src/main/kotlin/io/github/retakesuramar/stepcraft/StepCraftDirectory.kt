@@ -1,6 +1,6 @@
 package io.github.retakesuramar.stepcraft
 
-import io.github.retakesuramar.stepcraft.chart_manager.BestFileFinder
+import io.github.retakesuramar.stepcraft.BestFileFinder
 import io.github.retakesuramar.stepcraft.domain_model.SimfileSource
 import java.nio.file.Files
 import java.nio.file.Path
