@@ -3,6 +3,7 @@ package io.github.retakesuramar.stepcraft.chart_manager
 import io.github.retakesuramar.stepcraft.domain_model.SongManipulations
 import io.github.retakesuramar.stepcraft.enums.ChartFormat
 import io.github.retakesuramar.stepcraft.getLogger
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.readLines
 
@@ -138,6 +139,24 @@ class ChartManager {
                 linePrefix = "#GENRE",
                 precedingLinePrefixes = listOf("#VERSION", "#TITLE", "#ARTIST"),
                 newLine = genreLine,
+                songId = songId
+            )
+            if (!overrideResult) return false
+        }
+
+        if (songManipulations.audioFromOtherSource != null) {
+            val newAudioFilename = songManipulations.audioFromOtherSource.fileName.toString()
+            val newAudioFile = songDirectory.resolve(newAudioFilename)
+            if (Files.exists(newAudioFile)) {
+                Files.delete(newAudioFile)
+            }
+            Files.copy(songManipulations.audioFromOtherSource, newAudioFile)
+            val musicLine = "#MUSIC:$newAudioFilename;"
+            val overrideResult = applySimpleTextOverride(
+                chartLines = chartLines,
+                linePrefix = "#MUSIC",
+                precedingLinePrefixes = listOf("#VERSION", "#TITLE", "#ARTIST", "#GENRE"),
+                newLine = musicLine,
                 songId = songId
             )
             if (!overrideResult) return false
