@@ -13,7 +13,8 @@ data class SongManipulations(
         val videoFromOtherSource: Path,
         val chartOffset: Double = 0.0,
         val overallSpeedMod: Double = 1.0,
-        val loop: Boolean = true
+        val loop: Boolean = true,
+        val stretch: Boolean = true
     )
 
     companion object {
@@ -27,7 +28,8 @@ data class SongManipulations(
                     videoFromOtherSource = videoFromOtherSource!!,
                     chartOffset = it.chartOffset,
                     overallSpeedMod = it.overallSpeedMod,
-                    loop = it.loop
+                    loop = it.loop,
+                    stretch = it.stretch
                 )
             }
         )
