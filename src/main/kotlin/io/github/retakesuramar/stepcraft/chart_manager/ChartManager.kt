@@ -89,6 +89,41 @@ class ChartManager {
         return true
     }
 
+    private fun applyBgChangesOverride(
+        chartLines: MutableList<String>,
+        newLines: List<String>,
+        songId: String
+    ): Boolean {
+        var insertionPoint: Int? = null
+        val existingLineStartingIndex = (0 until chartLines.size).firstOrNull { chartLines[it].startsWith("#BGCHANGES") }
+        if (existingLineStartingIndex == null) {
+            val succeedingLinePrefixes = listOf("#KEYSOUNDS", "#ATTACKS")
+            for (succeedingLinePrefix in succeedingLinePrefixes) {
+                val succeedingLineStartingIndex = (0 until chartLines.size).firstOrNull { chartLines[it].startsWith(succeedingLinePrefix) }
+                if (succeedingLineStartingIndex != null) {
+                    insertionPoint = succeedingLineStartingIndex
+                    break
+                }
+            }
+            if (insertionPoint == null) {
+                insertionPoint = (0 until chartLines.size).firstOrNull { chartLines[it].isNotBlank() } ?: 0
+            }
+        } else {
+            if (!removeExtendedLines(
+                    chartLines,
+                    existingLineStartingIndex,
+                    "#BGCHANGES",
+                    songId
+                )) return false
+            chartLines.removeAt(existingLineStartingIndex)
+            insertionPoint = existingLineStartingIndex
+        }
+        for (newLine in newLines.reversed()) {
+            chartLines.add(insertionPoint, newLine)
+        }
+        return true
+    }
+
     fun applyManipulations(
         songId: String,
         songDirectory: Path,
@@ -162,17 +197,33 @@ class ChartManager {
             if (!overrideResult) return false
         }
 
-        // copied from App.kt
-        //  - audio from other source
-        //  - video override for actual video
-        //  - video override: chart offset
-        //  - video override: speed mod
-        //  - video override: video offset
-        //  - video override: loop
+        if (songManipulations.videoOverride != null) {
+            val newVideoFilename = songManipulations.videoOverride.videoFromOtherSource.fileName.toString()
+            val newVideoFile = songDirectory.resolve(newVideoFilename)
+            if (Files.exists(newVideoFile)) {
+                Files.delete(newVideoFile)
+            }
+            Files.copy(songManipulations.videoOverride.videoFromOtherSource, newVideoFile)
+
+            val chartOffsetStr = String.format("%.3f", songManipulations.videoOverride.chartOffset)
+            val speedModStr = String.format("%.3f", songManipulations.videoOverride.overallSpeedMod)
+            val fiveAndSix = if (songManipulations.videoOverride.loop) "1=0" else "0=1"
+            val bgChangesLines = listOf(
+                "#BGCHANGES:$chartOffsetStr=$newVideoFilename=$speedModStr=0=$fiveAndSix=====,",
+                "99999=-nosongbg-=1.000=0=0=0 // don't automatically add -songbackground-",
+                ";"
+            )
+            val overrideResult = applyBgChangesOverride(
+                chartLines,
+                bgChangesLines,
+                songId
+            )
+            if (!overrideResult) return false
+        }
 
         Files.delete(chartFile)
         Files.write(chartFile, chartLines.toList())
 
-        return false // FIXME
+        return true
     }
 }

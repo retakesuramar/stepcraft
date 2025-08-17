@@ -10,6 +10,7 @@ data class SongManipulations(
     val videoOverride: VideoOverride?
 ) {
     data class VideoOverride(
+        val videoFromOtherSource: Path,
         val chartOffset: Double = 0.0,
         val overallSpeedMod: Double = 1.0,
         val videoOffset: Double = 0.0,
@@ -17,13 +18,14 @@ data class SongManipulations(
     )
 
     companion object {
-        fun fromSong(song: Song, audioFromOtherSource: Path?) = SongManipulations(
+        fun fromSong(song: Song, audioFromOtherSource: Path?, videoFromOtherSource: Path?) = SongManipulations(
             titleOverride = song.titleOverride,
             artistOverride = song.artistOverride,
             genreOverride = song.genreOverride,
             audioFromOtherSource = audioFromOtherSource,
             videoOverride = song.videoOverride?.let {
                 VideoOverride(
+                    videoFromOtherSource = videoFromOtherSource!!,
                     chartOffset = it.chartOffset,
                     overallSpeedMod = it.overallSpeedMod,
                     videoOffset = it.videoOffset,

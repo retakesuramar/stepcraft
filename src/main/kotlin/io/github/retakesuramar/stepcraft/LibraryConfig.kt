@@ -88,12 +88,17 @@ class LibraryConfig(
     fun getSongManipulations(
         groupDimension: String,
         pathResolver: (String,String) -> Path,
-        audioResolver: (SimfileSource) -> Path?
+        audioResolver: (SimfileSource) -> Path?,
+        videoResolver: (String) -> Path
     ) = config.songs.map { song ->
         Triple(
             song.id,
             pathResolver(song.id, song.groups[groupDimension]!!),
-            SongManipulations.fromSong(song, song.audioFromOtherSource?.let{audioResolver(it)})
+            SongManipulations.fromSong(
+                song,
+                song.audioFromOtherSource?.let{audioResolver(it)},
+                song.videoOverride?.let{videoResolver(song.id)}
+            )
         )
     }
 }

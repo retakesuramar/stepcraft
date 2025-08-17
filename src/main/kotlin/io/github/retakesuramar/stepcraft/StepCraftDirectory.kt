@@ -104,6 +104,7 @@ class StepCraftDirectory {
     }
 
     fun getVideoOutputFile(filename: String) = videoOutputDirectory.resolve(filename)
+    fun getFinalVideoOutputFile(songId: String) = getVideoOutputFile("$songId.mp4")
 
     fun addSongsToStaging(
         songDirectoryStructure: Map<String,Pair<String, SimfileSource>>,

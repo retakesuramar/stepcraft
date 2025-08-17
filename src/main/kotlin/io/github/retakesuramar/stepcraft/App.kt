@@ -74,13 +74,12 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     val needToDuplicate = libraryConfig.checkIfNeedToDuplicate(simfilesToDownload.toSet())
     scDir.addSongsToStaging(songDirectoryStructure, needToDuplicate)
 
-    val songManipulationList = libraryConfig.getSongManipulations(groupDimension, scDir::getSongStagingDirectory, scDir::getStockroomAudio)
+    val songManipulationList = libraryConfig.getSongManipulations(groupDimension, scDir::getSongStagingDirectory, scDir::getStockroomAudio, scDir::getFinalVideoOutputFile)
     val chartManager = ChartManager()
     for ((songId, songDirectory, songManipulations) in songManipulationList) {
         chartManager.applyManipulations(songId, songDirectory, songManipulations)
     }
     // ChartManager (metadata manipulation)
-    //  - audio from other source
     //  - video override for actual video
     //  - video override: chart offset
     //  - video override: speed mod
