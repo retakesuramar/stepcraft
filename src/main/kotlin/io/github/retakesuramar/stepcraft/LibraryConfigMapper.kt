@@ -52,7 +52,6 @@ object LibraryConfigMapper {
         sources = songVideoDto.sources.map{mapVideoSource(it, songId)},
         chartOffset = songVideoDto.chartOffset,
         overallSpeedMod = songVideoDto.overallSpeedMod,
-        videoOffset = songVideoDto.videoOffset,
         loop = songVideoDto.loop
     )
 
