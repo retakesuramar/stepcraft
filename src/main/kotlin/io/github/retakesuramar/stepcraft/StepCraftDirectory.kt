@@ -123,16 +123,7 @@ class StepCraftDirectory {
 
     fun getStockroomVideo(simfileSource: SimfileSource): Path? {
         val directoryPath = stockRoomDirectory.resolve(simfileSource.getStockroomDirectoryRelativePath())
-        return Files.newDirectoryStream(directoryPath).use { dirStream ->
-            val videos = dirStream.filter {
-                it.fileName.toString().endsWith(".mp4", ignoreCase = true)
-                        || it.fileName.toString().endsWith(".avi", ignoreCase = true)
-            }
-            if (videos.size > 1) {
-                logger.error("simfile found with multiple videos, for example ${videos[0].fileName}")
-            }
-            videos.firstOrNull()
-        }
+        return BestFileFinder.getBestVideoFile(directoryPath)
     }
 
     fun getStockroomAudio(simfileSource: SimfileSource): Path? {
