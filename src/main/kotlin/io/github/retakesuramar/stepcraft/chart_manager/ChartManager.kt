@@ -57,7 +57,7 @@ class ChartManager {
     ): Boolean {
         val existingLineStartingIndex = (0 until chartLines.size).firstOrNull { chartLines[it].startsWith(linePrefix) }
         if (existingLineStartingIndex == null) {
-            for (precedingLinePrefix in precedingLinePrefixes) {
+            for (precedingLinePrefix in precedingLinePrefixes.reversed()) {
                 val precedingLineStartingIndex = (0 until chartLines.size).firstOrNull { chartLines[it].startsWith(precedingLinePrefix) }
                 if (precedingLineStartingIndex != null) {
                     val precedingLineTerminatorIndex = findTerminatorIndex(
