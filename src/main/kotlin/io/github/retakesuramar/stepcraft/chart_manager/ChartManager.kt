@@ -3,11 +3,90 @@ package io.github.retakesuramar.stepcraft.chart_manager
 import io.github.retakesuramar.stepcraft.domain_model.SongManipulations
 import io.github.retakesuramar.stepcraft.enums.ChartFormat
 import io.github.retakesuramar.stepcraft.getLogger
-import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.readLines
 
 class ChartManager {
     private val logger = getLogger(this)
+
+    private fun findTerminatorIndex(
+        chartLines: List<String>,
+        startingIndex: Int,
+        description: String,
+        songId: String
+    ): Int? {
+        if (chartLines[startingIndex].endsWith(";")) return startingIndex
+
+        for (index in startingIndex until chartLines.size) {
+            val line = chartLines[index]
+            if (line.contains(";")) {
+                if (line.endsWith(";")) {
+                    return index
+                } else {
+                    logger.error("Song $songId had a line containing ; but not ending with it: $index")
+                    return null
+                }
+            }
+        }
+
+        logger.error("Could not find a terminating semicolon for $description in song $songId")
+        return null
+    }
+
+    private fun removeExtendedLines(
+        chartLines: MutableList<String>,
+        startingIndex: Int,
+        description: String,
+        songId: String
+    ): Boolean {
+        val terminatorIndex = findTerminatorIndex(chartLines, startingIndex, description, songId) ?: return false
+        if (terminatorIndex > startingIndex) {
+            val numLinesToRemove = terminatorIndex - startingIndex
+            repeat(numLinesToRemove) { chartLines.removeAt(startingIndex + 1) }
+        }
+        return true
+    }
+
+    private fun applySimpleTextOverride(
+        chartLines: MutableList<String>,
+        linePrefix: String,
+        precedingLinePrefixes: List<String>,
+        newLine: String,
+        songId: String
+    ): Boolean {
+        val existingLineStartingIndex = (0 until chartLines.size).firstOrNull { chartLines[it].startsWith(linePrefix) }
+        if (existingLineStartingIndex == null) {
+            for (precedingLinePrefix in precedingLinePrefixes) {
+                val precedingLineStartingIndex = (0 until chartLines.size).firstOrNull { chartLines[it].startsWith(precedingLinePrefix) }
+                if (precedingLineStartingIndex != null) {
+                    val precedingLineTerminatorIndex = findTerminatorIndex(
+                        chartLines = chartLines,
+                        startingIndex = precedingLineStartingIndex,
+                        description = precedingLinePrefix,
+                        songId = songId
+                    ) ?: return false
+                    chartLines.add(precedingLineTerminatorIndex+1, newLine)
+                    return true
+                }
+            }
+
+            val firstNonBlankLine = (0 until chartLines.size).firstOrNull { chartLines[it].isNotBlank() }
+            if (firstNonBlankLine == null) {
+                chartLines.addFirst(newLine)
+            } else {
+                chartLines.add(firstNonBlankLine+1, newLine)
+            }
+        } else {
+            if (!removeExtendedLines(
+                chartLines,
+                existingLineStartingIndex,
+                linePrefix,
+                songId
+            )) return false
+            chartLines[existingLineStartingIndex] = newLine
+        }
+        return true
+    }
 
     fun applyManipulations(
         songId: String,
@@ -22,10 +101,58 @@ class ChartManager {
         val (chartFile, chartFormat) = bestChart.let {
             val (chartFile, chartFormat) = it
             if (chartFormat == ChartFormat.DWI) {
-                val newChartFile = DwiToSmConverter.convertDwiToSm(chartFile)
+                val newChartFile = DwiToSmConverter.convertDwiToSm(chartFile) ?: return false
                 Pair(newChartFile, ChartFormat.SM)
             } else it
         }
+        val chartLines = chartFile.readLines().toMutableList()
+
+        if (songManipulations.titleOverride != null) {
+            val titleLine = "#TITLE:${songManipulations.titleOverride};"
+            val overrideResult = applySimpleTextOverride(
+                chartLines = chartLines,
+                linePrefix = "#TITLE",
+                precedingLinePrefixes = listOf("#VERSION"),
+                newLine = titleLine,
+                songId = songId
+            )
+            if (!overrideResult) return false
+        }
+
+        if (songManipulations.artistOverride != null) {
+            val artistLine = "#ARTIST:${songManipulations.artistOverride};"
+            val overrideResult = applySimpleTextOverride(
+                chartLines = chartLines,
+                linePrefix = "#ARTIST",
+                precedingLinePrefixes = listOf("#VERSION", "#TITLE"),
+                newLine = artistLine,
+                songId = songId
+            )
+            if (!overrideResult) return false
+        }
+
+        if (songManipulations.genreOverride != null) {
+            val genreLine = "#GENRE:${songManipulations.genreOverride};"
+            val overrideResult = applySimpleTextOverride(
+                chartLines = chartLines,
+                linePrefix = "#GENRE",
+                precedingLinePrefixes = listOf("#VERSION", "#TITLE", "#ARTIST"),
+                newLine = genreLine,
+                songId = songId
+            )
+            if (!overrideResult) return false
+        }
+
+        // copied from App.kt
+        //  - audio from other source
+        //  - video override for actual video
+        //  - video override: chart offset
+        //  - video override: speed mod
+        //  - video override: video offset
+        //  - video override: loop
+
+        Files.delete(chartFile)
+        Files.write(chartFile, chartLines.toList())
 
         return false // FIXME
     }

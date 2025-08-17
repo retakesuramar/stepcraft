@@ -80,14 +80,12 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         chartManager.applyManipulations(songId, songDirectory, songManipulations)
     }
     // ChartManager (metadata manipulation)
-    //  - title/artist/genre override
+    //  - audio from other source
     //  - video override for actual video
     //  - video override: chart offset
     //  - video override: speed mod
     //  - video override: video offset
     //  - video override: loop
-    //  - convert chart
-    //  - audio from other source
     // SongsOutputDirectory (installation)
     // Startup videos (StartupVideoDirectory)
     // Cleanup (of staging area)
