@@ -1,5 +1,6 @@
 package io.github.retakesuramar.stepcraft
 
+import io.github.retakesuramar.stepcraft.chart_manager.BestFileFinder
 import io.github.retakesuramar.stepcraft.domain_model.SimfileSource
 import java.nio.file.Files
 import java.nio.file.Path
@@ -136,16 +137,7 @@ class StepCraftDirectory {
 
     fun getStockroomAudio(simfileSource: SimfileSource): Path? {
         val directoryPath = stockRoomDirectory.resolve(simfileSource.getStockroomDirectoryRelativePath())
-        return Files.newDirectoryStream(directoryPath).use { dirStream ->
-            val audioFiles = dirStream.filter {
-                it.fileName.toString().endsWith(".ogg", ignoreCase = true)
-                        || it.fileName.toString().endsWith(".mp3", ignoreCase = true)
-            }
-            if (audioFiles.size > 1) {
-                logger.error("simfile found with multiple audio files, for example ${audioFiles[0].fileName}")
-            }
-            audioFiles.firstOrNull()
-        }
+        return BestFileFinder.getBestMusicFile(directoryPath)
     }
 
     fun getSongStagingDirectory(songId: String, songGroupName: String): Path
