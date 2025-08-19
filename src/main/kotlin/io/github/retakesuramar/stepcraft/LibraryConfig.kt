@@ -124,4 +124,12 @@ class LibraryConfig(
     fun anySongHasIntroVideo() = config.songs.any { song ->
         song.introVideo != null
     }
+
+    fun getRelevantStockVideoPackDependencies() = config.stockVideoPackDependencies.filter { (videoPack, _) ->
+        config.songs.any { song ->
+            song.videoOverride?.sources?.any {
+                ((it.origin is VideoSourceOrigin.StockVideoSource) && (it.origin.videoPack == videoPack))
+            } == true
+        }
+    }
 }

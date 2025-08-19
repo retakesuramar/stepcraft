@@ -73,6 +73,7 @@ object LibraryConfigMapper {
         return LibraryConfigDO(
             fileStructureVersion = libraryConfigDto.fileStructureVersion,
             songs = songs,
+            stockVideoPackDependencies = libraryConfigDto.stockVideoPackDependencies,
             defaultGroupDimension = libraryConfigDto.defaultGroupDimension
         )
     }

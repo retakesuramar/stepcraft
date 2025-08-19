@@ -76,6 +76,9 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         }
     }
 
+    val relevantStockVideoPackDependencies = libraryConfig.getRelevantStockVideoPackDependencies()
+    if (!externalDirectoryManager.checkForStockVideoPackDependencies(relevantStockVideoPackDependencies)) return
+
     // 2. DOWNLOADS
 
     val simfilesToDownload = libraryConfig.getSimfilesToDownload()

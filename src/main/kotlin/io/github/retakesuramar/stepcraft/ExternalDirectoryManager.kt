@@ -97,4 +97,16 @@ class ExternalDirectoryManager(
     }
 
     fun introVideoRootLuaExists() = introVideoDirectory?.resolve("default.lua")?.let{Files.exists(it)} == true
+
+    fun checkForStockVideoPackDependencies(stockVideoPackDependencies: Map<String,String>): Boolean {
+        val safeStockVideoDirectory = stockVideoDirectory ?: return false
+        for ((videoPack, whereToGet) in stockVideoPackDependencies) {
+            val videoPackDirectory = safeStockVideoDirectory.resolve(videoPack)
+            if (!Files.exists(videoPackDirectory)) {
+                logger.error("Stock video pack directory ${videoPackDirectory} not found. $whereToGet")
+                return false
+            }
+        }
+        return true
+    }
 }
