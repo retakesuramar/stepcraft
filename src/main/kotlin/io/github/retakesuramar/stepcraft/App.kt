@@ -1,6 +1,5 @@
 package io.github.retakesuramar.stepcraft
 
-import io.github.retakesuramar.stepcraft.ChartManager
 import io.klogging.NoCoLogger
 import kotlinx.coroutines.runBlocking
 
@@ -19,6 +18,8 @@ fun main(args: Array<String>) {
 }
 
 private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
+    // 1. INITIAL SETUP AND VERIFICATION
+
     val scDir = StepCraftDirectory()
     if (!scDir.checkInstallation()) return
     val globalProperties = scDir.globalProperties
@@ -42,15 +43,40 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     val groupDimension = libraryConfig.getDefaultGroupDimension()
     if (!libraryConfig.checkGroupDimensionIsValid(groupDimension)) return
 
+    val stockVideoDir = globalProperties.getStockVideoDir()
+    if ((stockVideoDir == null) && libraryConfig.anySongHasStockVideo()) {
+        logger.error("A song has a stock video but the stock video path was not provided")
+        return
+    }
+    val introVideosOutputDir = globalProperties.getIntroVideosOutputDir()
+    if ((introVideosOutputDir == null) && libraryConfig.anySongHasIntroVideo()) {
+        logger.error("A song has an intro video but the intro video output directory was not provided")
+        return
+    }
+
     val externalDirectoryManager = ExternalDirectoryManager(
         songsOutputDirectoryPathString = songsOutputDir,
-        stockVideoDirectoryPathString = globalProperties.getStockVideoDir()
+        stockVideoDirectoryPathString = stockVideoDir,
+        introVideoDirectoryPathString = introVideosOutputDir
     )
     val songDirectoryStructure = libraryConfig.getSongDirectoryStructure(groupDimension)
     externalDirectoryManager.firstExistingSongDirectory(songDirectoryStructure)?.let {
-        logger.error("Song $it (and possibly others) already exist in the output. Delete them or specify a different output directory")
+        logger.error("Song $it (and possibly others) already exist in the song output directory. Delete them or specify a different output directory")
         return@process
     }
+    if (introVideosOutputDir != null) {
+        val allSongIds = songDirectoryStructure.values.map { it.first }
+        externalDirectoryManager.firstExistingInputVideoDirectory(allSongIds)?.let {
+            logger.error("Song $it (and possibly others) already exist in the intro video output directory. Delete them or specify a different output directory")
+            return@process
+        }
+        if (externalDirectoryManager.introVideoRootLuaExists()) {
+            logger.error("A song has an intro video but default.lua already exists in the intro video output directory")
+            return@process
+        }
+    }
+
+    // 2. DOWNLOADS
 
     val simfilesToDownload = libraryConfig.getSimfilesToDownload()
     val videosToProduce = libraryConfig.getVideoSourcesToProduce()
@@ -61,8 +87,12 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     )
     downloadMgr.downloadAll()
 
+    // 3. DECOMPRESSION
+
     scDir.clearWorkspace()
     scDir.decompressSimfiles(simfilesToDownload)
+
+    // 4. VIDEO PRODUCTION
 
     val videoManager = VideoManager(
         stepCraftDirectory = scDir,
@@ -70,6 +100,8 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         videoSourcesToProduce = videosToProduce
     )
     videoManager.produceVideos()
+
+    // 5. MANIPULATION
 
     val needToDuplicate = libraryConfig.checkIfNeedToDuplicate(simfilesToDownload.toSet())
     scDir.addSongsToStaging(songDirectoryStructure, needToDuplicate)
@@ -80,13 +112,27 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         chartManager.applyManipulations(songId, songDirectory, songManipulations)
     }
 
+    // 6. INSTALLATION
+
     val stagingGroupDirectories = scDir.getAllStagingGroupDirectories()
     externalDirectoryManager.installGroupContents(sourceGroupDirectories = stagingGroupDirectories)
 
-    // Startup videos (StartupVideoDirectory)
-    //  - ffmpeg -ss 5 -i input.mp3 -acodec libmp3lame -b:a 192k output.mp3
-    //  - ffmpeg -ss 5 -i input.ogg -acodec libvorbis -q:a 5 output.ogg
-    // Cleanup (of staging area)
+    // 7. INTRO VIDEOS
+
+    val songsWithIntroVideos = libraryConfig.getSongsWithIntroVideos(
+        groupDimension = groupDimension,
+        pathResolver = externalDirectoryManager::getInstalledSong
+    )
+    for (songWithIntroVideo in songsWithIntroVideos) {
+        val (songId, songDirectory, offset) = songWithIntroVideo
+        val introVideoDirectory = externalDirectoryManager.getIntroVideoDirectory(songId) ?: return logger.error("Specified an intro video but did not specify intro video directory")
+        videoManager.createIntroVideo(songDirectory, introVideoDirectory, offset)
+    }
+    if (songsWithIntroVideos.isNotEmpty()) externalDirectoryManager.createIntroVideoDirectoryRootLua()
+
+    // 8. CLEANUP
+
+    scDir.clearWorkspace()
 
     logger.info("finished the process")
 }

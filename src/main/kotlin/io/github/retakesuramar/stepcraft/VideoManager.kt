@@ -6,6 +6,7 @@ import io.github.retakesuramar.stepcraft.json_model.VideoSourceDto
 import io.github.retakesuramar.stepcraft.json_model.VideoSourceType
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 
 class VideoManager(
     private val stepCraftDirectory: StepCraftDirectory,
@@ -120,5 +121,76 @@ class VideoManager(
                 }
             }
         }
+    }
+
+    fun createIntroVideo(
+        songDirectory: Path,
+        introVideoDirectory: Path,
+        offset: Double
+    ) {
+        val audioSource = BestFileFinder.getBestMusicFile(songDirectory) ?: return
+        val videoSource = BestFileFinder.getBestVideoFile(songDirectory) ?: return
+
+        Files.createDirectory(introVideoDirectory)
+        val oldVideoFilename = videoSource.fileName.toString()
+        val newVideoFilename = oldVideoFilename.substringBeforeLast(".") + " Video." + oldVideoFilename.substringAfterLast(".")
+        val newVideoFile = introVideoDirectory.resolve(newVideoFilename)
+        Files.copy(videoSource, newVideoFile)
+
+        val oldAudioFilename = audioSource.fileName.toString()
+        val newAudioFilenameWithoutLoop = oldAudioFilename.substringBeforeLast(".") + " Audio." + oldVideoFilename.substringAfterLast(".")
+        val newAudioFilename = newAudioFilenameWithoutLoop.substringBeforeLast(".") + " (loop)." + oldAudioFilename.substringAfterLast(".")
+        val newAudioFile = introVideoDirectory.resolve(newAudioFilename)
+        if (offset == 0.0) {
+            Files.copy(audioSource, newAudioFile)
+        } else {
+            val codec: String
+            val qualitySwitch: String
+            val qualityValue: String
+            if (oldAudioFilename.lowercase().endsWith(".ogg")) {
+                codec = "libvorbis"
+                qualitySwitch = "-q:a"
+                qualityValue = "5"
+            } else if (oldAudioFilename.lowercase().endsWith(".mp3")) {
+                codec = "libmp3lame"
+                qualitySwitch = "-b:a"
+                qualityValue = "192k"
+            } else {
+                logger.error("Unsupported format: $oldAudioFilename")
+                return
+            }
+
+            //  - ffmpeg -ss 5 -i input.ogg -acodec libvorbis -q:a 5 output.ogg
+            //  - ffmpeg -ss 5 -i input.mp3 -acodec libmp3lame -b:a 192k output.mp3
+            ProcessBuilder(
+                "ffmpeg",
+                "-ss", offset.toString(),
+                "-i", audioSource.toString(),
+                "-acodec", codec,
+                qualitySwitch, qualityValue,
+                newVideoFile.toString()
+            ).redirectErrorStream(true)
+                .start()
+                .waitFor()
+            if (!Files.exists(newVideoFile)) {
+                logger.error("Failed to trim audio file for intro video")
+                return
+            }
+        }
+
+        val audioFilenameWithoutExtension = newAudioFilenameWithoutLoop.substringBeforeLast(".")
+        val videoFilenameWithoutExtension = newVideoFilename.substringBeforeLast(".")
+        val luaLines = """
+            return Def.ActorFrame {
+                LoadActor( "$videoFilenameWithoutExtension" )..{
+                    InitCommand=cmd(FullScreen);
+                };
+                LoadActor( "$audioFilenameWithoutExtension" )..{
+                    OnCommand=cmd(play);
+                };
+            }
+        """.trimIndent().split("\n")
+        val luaFile = introVideoDirectory.resolve("default.lua")
+        Files.write(luaFile, luaLines, StandardOpenOption.CREATE)
     }
 }

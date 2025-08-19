@@ -101,4 +101,27 @@ class LibraryConfig(
             )
         )
     }
+
+    fun getSongsWithIntroVideos(
+        groupDimension: String,
+        pathResolver: (String,String) -> Path
+    ): List<Triple<String, Path, Double>> = config.songs.mapNotNull { song ->
+        if (song.introVideo != null) {
+            Triple(
+                song.id,
+                pathResolver(song.id, song.groups[groupDimension]!!),
+                song.introVideo.offset
+            )
+        } else null
+    }
+
+    fun anySongHasStockVideo() = config.songs.any { song ->
+        song.videoOverride?.sources?.any{
+            it.origin is VideoSourceOrigin.StockVideoSource
+        } == true
+    }
+
+    fun anySongHasIntroVideo() = config.songs.any { song ->
+        song.introVideo != null
+    }
 }

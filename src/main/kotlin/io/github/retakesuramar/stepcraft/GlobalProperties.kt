@@ -27,11 +27,13 @@ class GlobalProperties(private val propertiesFile: Path) {
         .firstOrNull{it.startsWith("$keyName=")}
         ?.substringAfter("=")
     fun getSongsOutputDir() = getProperty(Key.SONGS_OUTPUT_DIR.internalName)
+    fun getIntroVideosOutputDir() = getProperty(Key.INTRO_VIDEOS_OUTPUT_DIR.internalName)
     fun getLibraryConfigPath() = getProperty(Key.LIBRARY_CONFIG_PATH.internalName)
     fun getStockVideoDir() = getProperty(Key.STOCK_VIDEO_DIR.internalName)
 
     private enum class Key(val internalName: String) {
         SONGS_OUTPUT_DIR("SONGS_OUTPUT_DIR"),
+        INTRO_VIDEOS_OUTPUT_DIR("INTRO_VIDEOS_OUTPUT_DIR"),
         LIBRARY_CONFIG_PATH("LIBRARY_CONFIG_PATH"),
         STOCK_VIDEO_DIR("STOCK_VIDEO_DIR")
     }
