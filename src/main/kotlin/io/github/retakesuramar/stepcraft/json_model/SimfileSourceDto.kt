@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class SimfileSourceDto(
     val sourceType: SimfileSourceType,
-    val zivId: Int?,
-    val ddrukPackName: String?,
-    val ddrukSongName: String?
+    val zivId: Int? = null,
+    val ddrukPackName: String? = null,
+    val ddrukSongName: String? = null
 )

@@ -7,10 +7,10 @@ data class SongDto(
     val id: String,
     val source: SimfileSourceDto,
     val groups: Map<String,String>,
-    val titleOverride: String?,
-    val artistOverride: String?,
-    val genreOverride: String?,
-    val audioFromOtherSource: SimfileSourceDto?,
-    val videoOverride: SongVideoDto?,
-    val introVideo: IntroVideoDto?
+    val titleOverride: String? = null,
+    val artistOverride: String? = null,
+    val genreOverride: String? = null,
+    val audioFromOtherSource: SimfileSourceDto? = null,
+    val videoOverride: SongVideoDto? = null,
+    val introVideo: IntroVideoDto? = null
 )
