@@ -53,13 +53,17 @@ class StepCraftDirectory {
     }
 
     fun clearWorkspace() {
-        if (Files.exists(workspaceDirectory)) {
-            deleteDirectory(workspaceDirectory)
-        }
+        deleteWorkspace()
         Files.createDirectory(workspaceDirectory)
         Files.createDirectory(stockRoomDirectory)
         Files.createDirectory(stagingDirectory)
         Files.createDirectory(videoOutputDirectory)
+    }
+
+    fun deleteWorkspace() {
+        if (Files.exists(workspaceDirectory)) {
+            deleteDirectory(workspaceDirectory)
+        }
     }
 
     private fun unzip(zipFilePath: Path, targetDir: Path) {

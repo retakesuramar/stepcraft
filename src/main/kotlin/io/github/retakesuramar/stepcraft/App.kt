@@ -137,7 +137,7 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
 
     // 8. CLEANUP
 
-    scDir.clearWorkspace()
+    scDir.deleteWorkspace()
 
     logger.info("finished the process")
 }
