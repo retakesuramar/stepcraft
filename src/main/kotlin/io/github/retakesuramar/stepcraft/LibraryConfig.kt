@@ -67,7 +67,7 @@ class LibraryConfig(
         if (wrongSong != null) {
             logger.error("Song ${wrongSong.id} has no group for dimension $groupDimension")
         }
-        return (wrongSong != null)
+        return (wrongSong == null)
     }
 
     fun getSongDirectoryStructure(groupDimension: String) = config.songs
