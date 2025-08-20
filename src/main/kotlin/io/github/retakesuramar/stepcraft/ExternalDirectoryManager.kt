@@ -49,7 +49,7 @@ class ExternalDirectoryManager(
             for (sourceSongDirectory in sourceSongDirectories) {
                 val songDirectoryName = sourceSongDirectory.fileName
                 val destSongDirectory = destGroupDirectory.resolve(songDirectoryName)
-                Files.move(sourceSongDirectory, destSongDirectory)
+                moveDirectory(sourceSongDirectory, destSongDirectory)
             }
         }
     }

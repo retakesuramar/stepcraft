@@ -135,9 +135,9 @@ class StepCraftDirectory {
                 Files.createDirectory(groupPath)
             }
             if (needToDuplicate.contains(source)) {
-                Files.copy(sourcePath, destPath)
+                copyDirectory(sourcePath, destPath)
             } else {
-                Files.move(sourcePath, destPath)
+                moveDirectory(sourcePath, destPath)
             }
         }
     }
