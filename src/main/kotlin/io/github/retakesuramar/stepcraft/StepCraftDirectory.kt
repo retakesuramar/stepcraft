@@ -119,6 +119,10 @@ class StepCraftDirectory {
             val (id, source) = idAndSource
             val sourcePath = stockRoomDirectory.resolve(source.getStockroomDirectoryRelativePath())
             val destPath = stagingDirectory.resolve(group).resolve(id)
+            val groupPath = stagingDirectory.resolve(group)
+            if (!Files.exists(groupPath)) {
+                Files.createDirectory(groupPath)
+            }
             if (needToDuplicate.contains(source)) {
                 Files.copy(sourcePath, destPath)
             } else {
