@@ -54,7 +54,7 @@ class StepCraftDirectory {
 
     fun clearWorkspace() {
         if (Files.exists(workspaceDirectory)) {
-            Files.delete(workspaceDirectory)
+            deleteDirectory(workspaceDirectory)
         }
         Files.createDirectory(workspaceDirectory)
         Files.createDirectory(stockRoomDirectory)
