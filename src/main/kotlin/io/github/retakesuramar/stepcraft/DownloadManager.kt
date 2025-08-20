@@ -22,6 +22,8 @@ class DownloadManager(
 
     suspend fun downloadAll() {
         val client = HttpClient.newBuilder().build()
+        logger.info("About to download ${simfilesToDownload.size} simfiles")
+        var simfilesDownloaded = 0
         for (source in simfilesToDownload) {
             val destFile = stepCraftDirectory.getCacheFileIfNotExists(getSimfileFilename(source)) ?: continue
             val url = getUrl(source)
@@ -32,8 +34,12 @@ class DownloadManager(
             val responseFuture = client.sendAsync(request, HttpResponse.BodyHandlers.ofFile(destFile))
             // TODO: Parallel downloads with Semaphore to limit concurrency
             responseFuture.asDeferred().await()
+            simfilesDownloaded++
+            logger.info("Downloaded $simfilesToDownload simfiles, ${simfilesToDownload.size - simfilesDownloaded} to go")
         }
 
+        logger.info ("About to download ${videoUrlsToDownload.size} videos")
+        var videosDownloaded = 0
         for (url in videoUrlsToDownload) {
             val filename = getFilenameFromVideoUrl(url, logger)
             if (filename == null) {
@@ -50,6 +56,8 @@ class DownloadManager(
             if (exitValue != 0) {
                 logger.error("Failure to download $url - see the log file in ~/.stepcraft/download-logs")
             }
+            videosDownloaded++
+            logger.info("Downloaded $videosDownloaded videos, ${videoUrlsToDownload.size - videosDownloaded} to go")
         }
     }
 
