@@ -11,10 +11,12 @@ fun main(args: Array<String>) {
         logger.error("Must specify IDs to process, or 'all'")
     } else {
         val specificIds = if (args.singleOrNull() == "all") emptyList() else args.toList()
-        runBlocking { process(specificIds, logger) }
+        try {
+            runBlocking { process(specificIds, logger) }
+        } finally {
+            Thread.sleep(100) // Give logs time to write
+        }
     }
-
-    Thread.sleep(100) // Give logs time to write
 }
 
 private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
