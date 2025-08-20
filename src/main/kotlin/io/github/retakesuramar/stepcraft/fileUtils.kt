@@ -15,3 +15,14 @@ fun deleteDirectory(directory: Path) {
     }
     Files.delete(directory)
 }
+
+fun flatten(directory: Path, subdirectory: Path) {
+    Files.newDirectoryStream(subdirectory).use {
+        it.forEach { dirEntry ->
+            val fileName = dirEntry.fileName.toString()
+            val destPath = directory.resolve(fileName)
+            Files.move(dirEntry, destPath)
+        }
+    }
+    Files.delete(subdirectory)
+}

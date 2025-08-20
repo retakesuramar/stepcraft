@@ -91,6 +91,16 @@ class StepCraftDirectory {
         }
     }
 
+    private fun flattenIfNeeded(directory: Path) {
+        Files.newDirectoryStream(directory).use {
+            val entryList = it.toList()
+            val singleEntry = entryList.singleOrNull()
+            if ((singleEntry != null) && singleEntry.isDirectory()) {
+                flatten(directory, singleEntry)
+            }
+        }
+    }
+
     fun decompressSimfiles(simfiles: List<SimfileSource>) {
         for (simfile in simfiles) {
             val zipFilename = DownloadManager.getSimfileFilename(simfile)
@@ -105,6 +115,7 @@ class StepCraftDirectory {
                 Files.createDirectory(targetDirectory)
             }
             unzip(zipFile, targetDirectory)
+            flattenIfNeeded(targetDirectory)
         }
     }
 
