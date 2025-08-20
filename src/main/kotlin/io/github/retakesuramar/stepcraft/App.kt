@@ -76,8 +76,10 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         }
     }
 
-    val relevantStockVideoPackDependencies = libraryConfig.getRelevantStockVideoPackDependencies()
-    if (!externalDirectoryManager.checkForStockVideoPackDependencies(relevantStockVideoPackDependencies)) return
+    if (stockVideoDir != null) {
+        val relevantStockVideoPackDependencies = libraryConfig.getRelevantStockVideoPackDependencies()
+        if (!externalDirectoryManager.checkForStockVideoPackDependencies(relevantStockVideoPackDependencies)) return
+    }
 
     // 2. DOWNLOADS
 
