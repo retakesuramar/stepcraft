@@ -114,7 +114,8 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     val songManipulationList = libraryConfig.getSongManipulations(groupDimension, scDir::getSongStagingDirectory, scDir::getStockroomAudio, scDir::getFinalVideoOutputFile)
     val chartManager = ChartManager()
     for ((songId, songDirectory, songManipulations) in songManipulationList) {
-        chartManager.applyManipulations(songId, songDirectory, songManipulations)
+        val result = chartManager.applyManipulations(songId, songDirectory, songManipulations)
+        if (!result) return
     }
 
     // 6. INSTALLATION
