@@ -7,13 +7,12 @@ fun main(args: Array<String>) {
     configureLogging()
     val logger = getLogger("AppKt")
 
-//    if (args.isEmpty()) {
-//        logger.error("Must specify IDs to process, or 'all'")
-//    } else {
-//        val specificIds = if (args.singleOrNull() == "all") emptyList() else args.toList()
-//        runBlocking { process(specificIds, logger) }
-//    }
-    runBlocking { process(emptyList(), logger) }
+    if (args.isEmpty()) {
+        logger.error("Must specify IDs to process, or 'all'")
+    } else {
+        val specificIds = if (args.singleOrNull() == "all") emptyList() else args.toList()
+        runBlocking { process(specificIds, logger) }
+    }
 
     Thread.sleep(100) // Give logs time to write
 }
