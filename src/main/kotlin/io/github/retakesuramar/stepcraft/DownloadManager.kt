@@ -58,6 +58,7 @@ class DownloadManager(
                 return@forEach
             }
             val downloadLogFile = stepCraftDirectory.getVideoDownloadLogFile(filename)
+            logger.info("About to download a video (it was not in the cache)")
             val process = ProcessBuilder(
                 ytDlpPath,
                 "-f", "bv[height<=600]",
