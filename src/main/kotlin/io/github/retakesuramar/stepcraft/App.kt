@@ -90,7 +90,8 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     val downloadMgr = DownloadManager(
         scDir,
         simfilesToDownload,
-        libraryConfig.getVideoUrlsToDownload(videosToProduce)
+        libraryConfig.getVideoUrlsToDownload(videosToProduce),
+        globalProperties.getYtDlpPath()
     )
     downloadMgr.downloadAll()
 
@@ -104,7 +105,8 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     val videoManager = VideoManager(
         stepCraftDirectory = scDir,
         externalDirectoryManager = externalDirectoryManager,
-        videoSourcesToProduce = videosToProduce
+        videoSourcesToProduce = videosToProduce,
+        ffmpegPath = globalProperties.getFfmpegPath()
     )
     videoManager.produceVideos()
 

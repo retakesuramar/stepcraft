@@ -11,7 +11,8 @@ import java.nio.file.StandardOpenOption
 class VideoManager(
     private val stepCraftDirectory: StepCraftDirectory,
     private val externalDirectoryManager: ExternalDirectoryManager,
-    private val videoSourcesToProduce: Map<String,List<VideoSource>>
+    private val videoSourcesToProduce: Map<String,List<VideoSource>>,
+    private val ffmpegPath: String
 ) {
     private val logger = getLogger(this)
 
@@ -24,7 +25,7 @@ class VideoManager(
 
     private fun concatLosslessNoSpaces(inputs: List<Path>, output: Path) {
         val process = ProcessBuilder(
-            "ffmpeg",
+            ffmpegPath,
             "-f", "concat",
             "-safe", "0",
             "-protocol_whitelist", "file,pipe,fd,crypto,data",
@@ -66,7 +67,7 @@ class VideoManager(
 
                 // ffmpeg -i input.mp4 -ss 74.123 -to 84.456 -c:v libx264 -an output.mp4
                 ProcessBuilder(
-                    "ffmpeg",
+                    ffmpegPath,
                     "-i", sourcePath.toString(),
                     "-ss", cut.cutStart.toString(),
                     "-to", cut.cutEnd.toString(),
@@ -101,7 +102,7 @@ class VideoManager(
                 val finalDestPath = stepCraftDirectory.getVideoOutputFile(finalDestFilename)
                 // ffmpeg.exe -i source.mp4 -filter_complex [0:v]split[f][r];[f]setpts=N/FRAME_RATE/TB[fwd];[r]reverse,trim=start_frame=1,setpts=N/FRAME_RATE/TB[rev];[fwd][rev]concat=n=2:v=1:a=0[v] -map [v] -c:v libx264 -crf 18 -preset medium -pix_fmt yuv420p -movflags +faststart dest.mp4
                 ProcessBuilder(
-                    "ffmpeg",
+                    ffmpegPath,
                     "-i", concatenatedDestPath.toString(),
                     "-filter_complex",
                     "[0:v]split[f][r];[f]setpts=N/FRAME_RATE/TB[fwd];[r]reverse,trim=start_frame=1,setpts=N/FRAME_RATE/TB[rev];[fwd][rev]concat=n=2:v=1:a=0[v]",
@@ -163,7 +164,7 @@ class VideoManager(
             //  - ffmpeg -ss 5 -i input.ogg -acodec libvorbis -q:a 5 output.ogg
             //  - ffmpeg -ss 5 -i input.mp3 -acodec libmp3lame -b:a 192k output.mp3
             ProcessBuilder(
-                "ffmpeg",
+                ffmpegPath,
                 "-ss", offset.toString(),
                 "-i", audioSource.toString(),
                 "-acodec", codec,

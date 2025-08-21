@@ -30,11 +30,15 @@ class GlobalProperties(private val propertiesFile: Path) {
     fun getIntroVideosOutputDir() = getProperty(Key.INTRO_VIDEOS_OUTPUT_DIR.internalName)
     fun getLibraryConfigPath() = getProperty(Key.LIBRARY_CONFIG_PATH.internalName)
     fun getStockVideoDir() = getProperty(Key.STOCK_VIDEO_DIR.internalName)
+    fun getFfmpegPath() = getProperty(Key.FFMPEG_PATH.internalName) ?: "ffmpeg"
+    fun getYtDlpPath() = getProperty(Key.YTDLP_PATH.internalName) ?: "yt-dlp"
 
     private enum class Key(val internalName: String) {
         SONGS_OUTPUT_DIR("SONGS_OUTPUT_DIR"),
         INTRO_VIDEOS_OUTPUT_DIR("INTRO_VIDEOS_OUTPUT_DIR"),
         LIBRARY_CONFIG_PATH("LIBRARY_CONFIG_PATH"),
-        STOCK_VIDEO_DIR("STOCK_VIDEO_DIR")
+        STOCK_VIDEO_DIR("STOCK_VIDEO_DIR"),
+        FFMPEG_PATH("FFMPEG_PATH"),
+        YTDLP_PATH("YTDLP_PATH")
     }
 }

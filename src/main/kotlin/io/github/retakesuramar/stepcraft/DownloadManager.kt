@@ -12,6 +12,7 @@ class DownloadManager(
     private val stepCraftDirectory: StepCraftDirectory,
     private val simfilesToDownload: List<SimfileSource>,
     private val videoUrlsToDownload: Set<String>,
+    private val ytDlpPath: String
 ) {
     private val logger = getLogger(this)
 
@@ -57,10 +58,14 @@ class DownloadManager(
                 return@forEach
             }
             val downloadLogFile = stepCraftDirectory.getVideoDownloadLogFile(filename)
-            val command = """
-                yt-dlp -f "bv[height<=600]" -o $destFile "$url" > $downloadLogFile
-            """.trimIndent()
-            val process = ProcessBuilder(command).start()
+            val process = ProcessBuilder(
+                ytDlpPath,
+                "-f", "bv[height<=600]",
+                "-o", destFile.toString(),
+                url
+            ).redirectOutput(downloadLogFile.toFile())
+                .redirectErrorStream(true)
+                .start()
             val exitValue = process.onExit().asDeferred().await().exitValue()
             videosToGo--
             if (exitValue != 0) {
