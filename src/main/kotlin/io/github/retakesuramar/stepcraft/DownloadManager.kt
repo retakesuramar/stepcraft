@@ -22,10 +22,15 @@ class DownloadManager(
 
     suspend fun downloadAll() {
         val client = HttpClient.newBuilder().build()
-        logger.info("About to download ${simfilesToDownload.size} simfiles")
-        var simfilesDownloaded = 0
-        for (source in simfilesToDownload) {
-            val destFile = stepCraftDirectory.getCacheFileIfNotExists(getSimfileFilename(source)) ?: continue
+        var simfilesToGo = simfilesToDownload.size
+        logger.info("About to download or cache-verify $simfilesToGo simfiles")
+        simfilesToDownload.forEach { source ->
+            val destFile = stepCraftDirectory.getCacheFileIfNotExists(getSimfileFilename(source)) ?: run {
+                simfilesToGo--
+                logger.info("Cache-verified a simfile, $simfilesToGo to go")
+                return@forEach
+            }
+            logger.info("About to download a simfile (it was not in the cache)")
             val url = getUrl(source)
             val request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
@@ -34,30 +39,35 @@ class DownloadManager(
             val responseFuture = client.sendAsync(request, HttpResponse.BodyHandlers.ofFile(destFile))
             // TODO: Parallel downloads with Semaphore to limit concurrency
             responseFuture.asDeferred().await()
-            simfilesDownloaded++
-            logger.info("Downloaded $simfilesToDownload simfiles, ${simfilesToDownload.size - simfilesDownloaded} to go")
+            simfilesToGo--
+            logger.info("Downloaded a simfile, $simfilesToGo to go")
         }
 
-        logger.info ("About to download ${videoUrlsToDownload.size} videos")
-        var videosDownloaded = 0
-        for (url in videoUrlsToDownload) {
-            val filename = getFilenameFromVideoUrl(url, logger)
-            if (filename == null) {
+        var videosToGo = videoUrlsToDownload.size
+        logger.info ("About to download or cache-verify $videosToGo videos")
+        videoUrlsToDownload.forEach { url ->
+            val filename = getFilenameFromVideoUrl(url, logger) ?: run {
+                videosToGo--
                 logger.error("Unexpected video URL $url")
-                continue
+                return@forEach
             }
-            val destFile = stepCraftDirectory.getCacheFileIfNotExists(filename) ?: continue
+            val destFile = stepCraftDirectory.getCacheFileIfNotExists(filename) ?: run {
+                videosToGo--
+                logger.info("Cache-verified a video, $videosToGo to go")
+                return@forEach
+            }
             val downloadLogFile = stepCraftDirectory.getVideoDownloadLogFile(filename)
             val command = """
                 yt-dlp -f "bv[height<=600]" -o $destFile "$url" > $downloadLogFile
             """.trimIndent()
             val process = ProcessBuilder(command).start()
             val exitValue = process.onExit().asDeferred().await().exitValue()
+            videosToGo--
             if (exitValue != 0) {
                 logger.error("Failure to download $url - see the log file in ~/.stepcraft/download-logs")
+                return@forEach
             }
-            videosDownloaded++
-            logger.info("Downloaded $videosDownloaded videos, ${videoUrlsToDownload.size - videosDownloaded} to go")
+            logger.info("Downloaded a video, $videosToGo to go")
         }
     }
 
