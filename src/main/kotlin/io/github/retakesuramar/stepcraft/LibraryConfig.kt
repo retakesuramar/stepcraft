@@ -22,6 +22,10 @@ class LibraryConfig(
         val linesWithoutComments = rawLines.filter {
             !it.contains("//")
                 || !it.substringBefore("//").isBlank()
+        }.map {
+            if (it.contains("//") && !it.substringAfterLast("//").contains("\"")) {
+                it.substringBeforeLast("//").trimEnd()
+            } else it
         }
         val libraryConfig = Json.decodeFromString<LibraryConfigDto>(linesWithoutComments.joinToString("\n"))
         return if (specificIds.isNotEmpty()) {
