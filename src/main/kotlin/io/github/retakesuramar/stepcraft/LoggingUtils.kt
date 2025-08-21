@@ -7,6 +7,7 @@ import io.klogging.config.loggingConfiguration
 fun configureLogging() {
     loggingConfiguration {
         kloggingMinLogLevel(Level.ERROR)
+        minDirectLogLevel(Level.DEBUG)
         sink("debug", eventSender = {
             for (event in it) {
                 println(event.message)
