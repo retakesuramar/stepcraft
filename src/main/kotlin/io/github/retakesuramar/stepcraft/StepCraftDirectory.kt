@@ -123,21 +123,22 @@ class StepCraftDirectory {
     fun getFinalVideoOutputFile(songId: String) = getVideoOutputFile("$songId.mp4")
 
     fun addSongsToStaging(
-        songDirectoryStructure: Map<String,Pair<String, SimfileSource>>,
+        songDirectoryStructure: Map<String,List<Pair<String, SimfileSource>>>,
         needToDuplicate: Set<SimfileSource>
     ) {
-        for ((group, idAndSource) in songDirectoryStructure) {
-            val (id, source) = idAndSource
-            val sourcePath = stockRoomDirectory.resolve(source.getStockroomDirectoryRelativePath())
-            val destPath = stagingDirectory.resolve(group).resolve(id)
-            val groupPath = stagingDirectory.resolve(group)
-            if (!Files.exists(groupPath)) {
-                Files.createDirectory(groupPath)
-            }
-            if (needToDuplicate.contains(source)) {
-                copyDirectory(sourcePath, destPath)
-            } else {
-                moveDirectory(sourcePath, destPath)
+        for ((group, idsAndSources) in songDirectoryStructure) {
+            for ((id, source) in idsAndSources) {
+                val sourcePath = stockRoomDirectory.resolve(source.getStockroomDirectoryRelativePath())
+                val destPath = stagingDirectory.resolve(group).resolve(id)
+                val groupPath = stagingDirectory.resolve(group)
+                if (!Files.exists(groupPath)) {
+                    Files.createDirectory(groupPath)
+                }
+                if (needToDuplicate.contains(source)) {
+                    copyDirectory(sourcePath, destPath)
+                } else {
+                    moveDirectory(sourcePath, destPath)
+                }
             }
         }
     }

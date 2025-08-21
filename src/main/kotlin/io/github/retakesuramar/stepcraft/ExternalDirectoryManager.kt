@@ -22,13 +22,14 @@ class ExternalDirectoryManager(
         = stockVideoDirectory?.resolve(videoSourceOrigin.videoPack)?.resolve(videoSourceOrigin.videoName)
 
     fun firstExistingSongDirectory(
-        songDirectoryStructure: Map<String,Pair<String, SimfileSource>>
+        songDirectoryStructure: Map<String,List<Pair<String, SimfileSource>>>
     ) : String? {
-        for ((group, idAndSource) in songDirectoryStructure) {
-            val (id, _) = idAndSource
-            val existingSongDirectory = songsOutputDirectory.resolve(group).resolve(id)
-            if (Files.exists(existingSongDirectory)) {
-                return id
+        for ((group, idsAndSources) in songDirectoryStructure) {
+            for ((id, _) in idsAndSources) {
+                val existingSongDirectory = songsOutputDirectory.resolve(group).resolve(id)
+                if (Files.exists(existingSongDirectory)) {
+                    return id
+                }
             }
         }
         return null

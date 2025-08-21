@@ -75,8 +75,9 @@ class LibraryConfig(
     }
 
     fun getSongDirectoryStructure(groupDimension: String) = config.songs
-        .associate { song ->
-            song.groups[groupDimension]!! to Pair(song.id, song.source)
+        .groupBy { song -> song.groups[groupDimension]!! }
+        .mapValues { (_, songs) ->
+            songs.map {song -> song.id to song.source}
         }
 
     fun checkIfNeedToDuplicate(sources: Set<SimfileSource>): Set<SimfileSource> {

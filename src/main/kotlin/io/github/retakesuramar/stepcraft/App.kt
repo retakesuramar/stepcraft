@@ -62,12 +62,14 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         introVideoDirectoryPathString = introVideosOutputDir
     )
     val songDirectoryStructure = libraryConfig.getSongDirectoryStructure(groupDimension)
+    logger.debug("songDirectoryStructure")
+    logger.debug(songDirectoryStructure)
     externalDirectoryManager.firstExistingSongDirectory(songDirectoryStructure)?.let {
         logger.error("Song $it (and possibly others) already exist in the song output directory. Delete them or specify a different output directory")
         return@process
     }
     if (introVideosOutputDir != null) {
-        val allSongIds = songDirectoryStructure.values.map { it.first }
+        val allSongIds = songDirectoryStructure.values.flatten().map { it.first }
         externalDirectoryManager.firstExistingInputVideoDirectory(allSongIds)?.let {
             logger.error("Song $it (and possibly others) already exist in the intro video output directory. Delete them or specify a different output directory")
             return@process
