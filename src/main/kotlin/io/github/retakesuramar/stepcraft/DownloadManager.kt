@@ -18,7 +18,13 @@ class DownloadManager(
 
     private fun getUrl(simfileSource: SimfileSource) = when (simfileSource) {
         is SimfileSource.ZivSource -> "https://zenius-i-vanisher.com/v5.2/download.php?type=ddrsimfile&simfileid=${simfileSource.zivId}"
-        is SimfileSource.DdrukSource -> TODO()
+        is SimfileSource.DdrukSource -> run {
+            val escapedPackName = simfileSource.packName
+                .replace(" ", "%20")
+                .replace("(", "%28")
+                .replace("(", "%29")
+            "https://web.archive.org/web/20191101204247if_/http://makou.pestermom.com:80/ddruk/$escapedPackName.zip"
+        }
     }
 
     suspend fun downloadAll() {
@@ -26,7 +32,7 @@ class DownloadManager(
         var simfilesToGo = simfilesToDownload.size
         logger.info("About to download or cache-verify $simfilesToGo simfiles")
         simfilesToDownload.forEach { source ->
-            val destFile = stepCraftDirectory.getCacheFileIfNotExists(getSimfileFilename(source)) ?: run {
+            val destFile = stepCraftDirectory.getCacheFileIfNotExists(getZipFilename(source)) ?: run {
                 simfilesToGo--
                 logger.info("Cache-verified a simfile, $simfilesToGo to go")
                 return@forEach
@@ -87,9 +93,9 @@ class DownloadManager(
             )
         )
 
-        fun getSimfileFilename(simfileSource: SimfileSource) = when (simfileSource) {
-            is SimfileSource.ZivSource -> "${simfileSource.zivId}.zip"
-            is SimfileSource.DdrukSource -> TODO()
+        fun getZipFilename(simfileSource: SimfileSource) = when (simfileSource) {
+            is SimfileSource.ZivSource -> "ziv-${simfileSource.zivId}.zip"
+            is SimfileSource.DdrukSource -> "ddruk-${simfileSource.packName.replace(" ","")}.zip"
         }
 
         fun getFilenameFromVideoUrl(videoUrl: String, logger: NoCoLogger): String? {

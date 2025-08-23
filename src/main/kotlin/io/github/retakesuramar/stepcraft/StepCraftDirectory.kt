@@ -1,7 +1,7 @@
 package io.github.retakesuramar.stepcraft
 
-import io.github.retakesuramar.stepcraft.BestFileFinder
 import io.github.retakesuramar.stepcraft.domain_model.SimfileSource
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipInputStream
@@ -66,19 +66,44 @@ class StepCraftDirectory {
         }
     }
 
-    private fun unzip(zipFilePath: Path, targetDir: Path) {
+    // This is to handle potentially malicious ZIP files which have "../" components
+    private fun safeResolve(base: Path, relative: String): Path {
+        val result = base.resolve(relative).normalize()
+        if (!result.startsWith(base)) throw IOException("Blocked writing outside target dir, ZIP may be compromised")
+        return result
+    }
+
+    private fun unzip(zipFilePath: Path, targetDir: Path, onlySong: String?) {
+        Files.createDirectories(targetDir)
         ZipInputStream(Files.newInputStream(zipFilePath)).use { zipInputStream ->
             while (true) {
                 val entry = zipInputStream.nextEntry ?: break
+                val entryPathStr = entry.name.replace("\\", "/").trim('/')
 
-                val extractedFilePath = targetDir.resolve(entry.name)
+                val shouldExtract = if (onlySong != null) {
+                    val entryPathParts = entryPathStr.split("/")
+                    ((entryPathParts.size >= 2) && (entryPathParts[0] == onlySong)) // i.e. it's something like /SongName/Song.sm
+                } else true
+                if (!shouldExtract) {
+                    zipInputStream.closeEntry()
+                    continue
+                }
+
+                val extractedFilePath = if (onlySong == null) {
+                    safeResolve(targetDir, entryPathStr)
+                } else {
+                    val simplifiedEntryPathStr = entryPathStr.split("/")
+                        .drop(1) // drop the song name dir
+                        .joinToString("/")
+                    safeResolve(targetDir, simplifiedEntryPathStr)
+                }
 
                 if (entry.isDirectory) {
                     Files.createDirectories(extractedFilePath)
                 } else {
                     Files.createDirectories(extractedFilePath.parent)
                     Files.newOutputStream(extractedFilePath).use { outputStream ->
-                        val buffer = ByteArray(1024)
+                        val buffer = ByteArray(8192)
                         var bytesRead: Int
                         while (zipInputStream.read(buffer).also { bytesRead = it } != -1) {
                             outputStream.write(buffer, 0, bytesRead)
@@ -103,7 +128,7 @@ class StepCraftDirectory {
 
     fun decompressSimfiles(simfiles: List<SimfileSource>) {
         for (simfile in simfiles) {
-            val zipFilename = DownloadManager.getSimfileFilename(simfile)
+            val zipFilename = DownloadManager.getZipFilename(simfile)
             val zipFile = cacheDirectory.resolve(zipFilename)
             if (!Files.exists(zipFile)) {
                 logger.error("Could not find downloaded ZIP file $zipFilename")
@@ -114,7 +139,8 @@ class StepCraftDirectory {
             if (!Files.exists(targetDirectory)) {
                 Files.createDirectory(targetDirectory)
             }
-            unzip(zipFile, targetDirectory)
+            val onlySong = (simfile as? SimfileSource.DdrukSource)?.songName
+            unzip(zipFile, targetDirectory, onlySong)
             flattenIfNeeded(targetDirectory)
         }
     }
