@@ -149,6 +149,17 @@ class VideoManager(
                 logger.error("Song $id: Could not find video path")
                 continue
             }
+            if (videoSource.cuts.isNullOrEmpty() && !videoSource.makeSeamless) {
+                val sourcePathFilename = sourcePath.fileName.toString()
+                val destPathFilename = when {
+                    sourcePathFilename.lowercase().endsWith(".avi") -> "$id.avi"
+                    else -> "$id.mp4"
+                }
+                val destPath = stepCraftDirectory.getVideoOutputFile(destPathFilename)
+                Files.copy(sourcePath, destPath)
+                continue
+            }
+
             val destVideoParts = splitVideo(
                 cuts = videoSource.cuts,
                 songId = id,
