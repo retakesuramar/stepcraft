@@ -1,5 +1,6 @@
 package io.github.retakesuramar.stepcraft
 
+import io.github.retakesuramar.stepcraft.domain_model.Cut
 import io.github.retakesuramar.stepcraft.domain_model.VideoSource
 import io.github.retakesuramar.stepcraft.domain_model.VideoSourceOrigin
 import java.nio.file.Files
@@ -47,6 +48,15 @@ class VideoManager(
         process.waitFor()
     }
 
+    private fun getKeptPartsExcludingEnd(cuts: List<Cut>): List<Pair<Double, Double>> {
+        if (cuts.isEmpty()) return emptyList()
+        val resultList = cuts.zipWithNext { a, b -> a.cutEnd to b.cutStart }.toMutableList()
+        if (cuts.first().cutStart > 0.0) {
+            resultList.addFirst(Pair(0.0, cuts.first().cutStart))
+        }
+        return resultList.toList()
+    }
+
     fun produceVideos() {
         sources@for ((id,sourceList) in videoSourcesToProduce) {
             if (sourceList.size > 1) {
@@ -59,18 +69,20 @@ class VideoManager(
                 continue
             }
             val destVideoParts = mutableListOf<Path>()
-            for ((index,cut) in videoSource.cuts.orEmpty().withIndex()) {
+            val keptPartsExcludingEnd = getKeptPartsExcludingEnd(videoSource.cuts.orEmpty())
+            for ((index, keptPart) in keptPartsExcludingEnd.withIndex()) {
                 val fileIndex = index+1
                 val destFilename = "${id}_$fileIndex.mp4"
                 val destPath = stepCraftDirectory.getVideoOutputFile(destFilename)
                 destVideoParts.add(destPath)
 
                 // ffmpeg -i input.mp4 -ss 74.123 -to 84.456 -c:v libx264 -an output.mp4
+                val (keptStart, keptEnd) = keptPart
                 val command = listOf(
                     ffmpegPath,
                     "-i", sourcePath.toString(),
-                    "-ss", cut.cutStart.toString(),
-                    "-to", cut.cutEnd.toString(),
+                    "-ss", keptStart.toString(),
+                    "-to", keptEnd.toString(),
                     "-c:v", "libx264",
                     "-an",
                     destPath.toString()
@@ -82,6 +94,32 @@ class VideoManager(
                     .waitFor()
                 if (!Files.exists(destPath)) {
                     logger.error("Song $id: Failed to cut part $fileIndex")
+                    continue@sources
+                }
+            }
+            if ((videoSource.includeEndOfVideo) && !videoSource.cuts.isNullOrEmpty()) {
+                val lastPartStart = videoSource.cuts.last().cutEnd
+                val lastPartIndex = destVideoParts.size + 1
+                val destFilename = "${id}_$lastPartIndex.mp4"
+                val destPath = stepCraftDirectory.getVideoOutputFile(destFilename)
+                destVideoParts.add(destPath)
+
+                // ffmpeg -i input.mp4 -ss 74.123 -to 84.456 -c:v libx264 -an output.mp4
+                val command = listOf(
+                    ffmpegPath,
+                    "-i", sourcePath.toString(),
+                    "-ss", lastPartStart.toString(),
+                    "-c:v", "libx264",
+                    "-an",
+                    destPath.toString()
+                )
+                logger.info("About to run command: ${commandToLoggableString(command)}")
+                ProcessBuilder(command).redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+                    .waitFor()
+                if (!Files.exists(destPath)) {
+                    logger.error("Song $id: Failed to cut part $lastPartIndex")
                     continue@sources
                 }
             }

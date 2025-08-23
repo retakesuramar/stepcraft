@@ -22,29 +22,30 @@ object LibraryConfigMapper {
         SimfileSource.ZivSource(dto.zivId ?: logAndError("zivId must not be null for song $songId"))
     } else {
         SimfileSource.DdrukSource(
-            dto.ddrukPackName ?: logAndError("ddrukPackName must not be null for song $songId"),
-            dto.ddrukSongName ?: logAndError("ddrukSongName must not be null for song $songId")
+            packName = dto.ddrukPackName ?: logAndError("ddrukPackName must not be null for song $songId"),
+            songName = dto.ddrukSongName ?: logAndError("ddrukSongName must not be null for song $songId")
         )
     }
 
     private fun mapVideoSource(videoSourceDto: VideoSourceDto, songId: String) = when (videoSourceDto.sourceType) {
         VideoSourceType.HOSTED_VIDEO -> VideoSourceOrigin.HostedVideoSource(videoSourceDto.url ?: logAndError("video url must not be null for song $songId"))
         VideoSourceType.STOCK -> VideoSourceOrigin.StockVideoSource(
-            videoSourceDto.videoPack ?: logAndError("videoPack must not be null for song $songId"),
-            videoSourceDto.videoName ?: logAndError("videoName must not be null for song $songId")
+            videoPack = videoSourceDto.videoPack ?: logAndError("videoPack must not be null for song $songId"),
+            videoName = videoSourceDto.videoName ?: logAndError("videoName must not be null for song $songId")
         )
         VideoSourceType.OTHER_SIMFILE -> VideoSourceOrigin.SimfileVideoSource(videoSourceDto.otherSimfile?.let{mapSimfileSource(it, songId)} ?: logAndError("otherSimfile must not be null for song $songId"))
     }.let {
         VideoSource(
-            it,
-            videoSourceDto.speedMod,
-            videoSourceDto.cuts?.map{ cut ->
+            origin = it,
+            speedMod = videoSourceDto.speedMod,
+            cuts = videoSourceDto.cuts?.map{ cut ->
                 if (cut.size == 2)
                     Cut(cut[0], cut[1])
                 else
                     logAndError("A cut does not have length 2 for song $songId")
             },
-            videoSourceDto.makeSeamless
+            includeEndOfVideo = videoSourceDto.includeEndOfVideo,
+            makeSeamless = videoSourceDto.makeSeamless
         )
     }
 
