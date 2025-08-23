@@ -97,7 +97,7 @@ class ChartManager {
         var insertionPoint: Int? = null
         val existingLineStartingIndex = (0 until chartLines.size).firstOrNull { chartLines[it].startsWith("#BGCHANGES") }
         if (existingLineStartingIndex == null) {
-            val succeedingLinePrefixes = listOf("#KEYSOUNDS", "#ATTACKS")
+            val succeedingLinePrefixes = listOf("#KEYSOUNDS", "#ATTACKS", "#NOTES")
             for (succeedingLinePrefix in succeedingLinePrefixes) {
                 val succeedingLineStartingIndex = (0 until chartLines.size).firstOrNull { chartLines[it].startsWith(succeedingLinePrefix) }
                 if (succeedingLineStartingIndex != null) {
@@ -105,8 +105,17 @@ class ChartManager {
                     break
                 }
             }
+            // If none of the succeeding line prefixes are present, just insert on first non-blank line (this should never happen)
             if (insertionPoint == null) {
                 insertionPoint = (0 until chartLines.size).firstOrNull { chartLines[it].isNotBlank() } ?: 0
+            }
+            // If we would have inserted just after a comment, insert before the comment
+            if ((insertionPoint > 0) && chartLines[insertionPoint-1].startsWith("//")) {
+                insertionPoint--
+            }
+            // If we would have inserted just after a blank line, insert before the blank line
+            if ((insertionPoint > 0) && (chartLines[insertionPoint-1].isBlank())) {
+                insertionPoint--
             }
         } else {
             if (!removeExtendedLines(
