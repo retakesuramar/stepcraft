@@ -30,7 +30,9 @@ class DownloadManager(
     suspend fun downloadAll() {
         val client = HttpClient.newBuilder().build()
         var simfilesToGo = simfilesToDownload.size
-        logger.info("About to download or cache-verify $simfilesToGo simfiles")
+        if (simfilesToGo > 0) {
+            logger.info("About to download or cache-verify $simfilesToGo simfile(s)")
+        }
         simfilesToDownload.forEach { source ->
             val destFile = stepCraftDirectory.getCacheFileIfNotExists(getZipFilename(source)) ?: run {
                 simfilesToGo--
@@ -51,7 +53,9 @@ class DownloadManager(
         }
 
         var videosToGo = videoUrlsToDownload.size
-        logger.info ("About to download or cache-verify $videosToGo videos")
+        if (videosToGo > 0) {
+            logger.info("About to download or cache-verify $videosToGo video(s)")
+        }
         videoUrlsToDownload.forEach { url ->
             val filename = getFilenameFromVideoUrl(url, logger) ?: run {
                 videosToGo--
