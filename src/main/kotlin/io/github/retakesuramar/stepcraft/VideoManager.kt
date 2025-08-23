@@ -6,6 +6,7 @@ import io.github.retakesuramar.stepcraft.domain_model.VideoSourceOrigin
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
+import kotlin.collections.orEmpty
 
 class VideoManager(
     private val stepCraftDirectory: StepCraftDirectory,
@@ -57,6 +58,86 @@ class VideoManager(
         return resultList.toList()
     }
 
+    private fun splitSinglePartFromVideo(
+        source: Path,
+        dest: Path,
+        start: Double,
+        end: Double?
+    ) {
+        val command = mutableListOf(
+            ffmpegPath,
+            "-i", source.toString(),
+            "-ss", start.toString()
+        )
+        if (end != null) {
+            command.addAll(listOf(
+                "-to", end.toString()
+            ))
+        }
+        command.addAll(listOf(
+            "-c:v", "libx264",
+            "-an",
+            dest.toString()
+        ))
+
+        logger.info("About to run command: ${commandToLoggableString(command)}")
+
+        ProcessBuilder(command).redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .start()
+            .waitFor()
+    }
+
+    private fun splitVideo(
+        cuts: List<Cut>?,
+        songId: String,
+        source: Path,
+        includeEndOfVideo: Boolean
+    ): List<Path>? {
+        val destVideoParts = mutableListOf<Path>()
+        val keptPartsExcludingEnd = getKeptPartsExcludingEnd(cuts.orEmpty())
+        for ((index, keptPart) in keptPartsExcludingEnd.withIndex()) {
+            val fileIndex = index+1
+            val destFilename = "${songId}_$fileIndex.mp4"
+            val dest = stepCraftDirectory.getVideoOutputFile(destFilename)
+            destVideoParts.add(dest)
+
+            // ffmpeg -i input.mp4 -ss 74.123 -to 84.456 -c:v libx264 -an output.mp4
+            val (keptStart, keptEnd) = keptPart
+            splitSinglePartFromVideo(
+                source,
+                dest,
+                keptStart,
+                keptEnd
+            )
+            if (!Files.exists(dest)) {
+                logger.error("Song $songId: Failed to cut part $fileIndex")
+                return null
+            }
+        }
+        if (includeEndOfVideo && !cuts.isNullOrEmpty()) {
+            val lastPartStart = cuts.last().cutEnd
+            val lastPartIndex = destVideoParts.size + 1
+            val destFilename = "${songId}_$lastPartIndex.mp4"
+            val dest = stepCraftDirectory.getVideoOutputFile(destFilename)
+            destVideoParts.add(dest)
+
+            // ffmpeg -i input.mp4 -ss 74.123 -c:v libx264 -an output.mp4
+            splitSinglePartFromVideo(
+                source,
+                dest,
+                lastPartStart,
+                null
+            )
+            if (!Files.exists(dest)) {
+                logger.error("Song $songId: Failed to cut part $lastPartIndex")
+                return null
+            }
+        }
+
+        return destVideoParts.toList()
+    }
+
     fun produceVideos() {
         sources@for ((id,sourceList) in videoSourcesToProduce) {
             if (sourceList.size > 1) {
@@ -68,61 +149,12 @@ class VideoManager(
                 logger.error("Song $id: Could not find video path")
                 continue
             }
-            val destVideoParts = mutableListOf<Path>()
-            val keptPartsExcludingEnd = getKeptPartsExcludingEnd(videoSource.cuts.orEmpty())
-            for ((index, keptPart) in keptPartsExcludingEnd.withIndex()) {
-                val fileIndex = index+1
-                val destFilename = "${id}_$fileIndex.mp4"
-                val destPath = stepCraftDirectory.getVideoOutputFile(destFilename)
-                destVideoParts.add(destPath)
-
-                // ffmpeg -i input.mp4 -ss 74.123 -to 84.456 -c:v libx264 -an output.mp4
-                val (keptStart, keptEnd) = keptPart
-                val command = listOf(
-                    ffmpegPath,
-                    "-i", sourcePath.toString(),
-                    "-ss", keptStart.toString(),
-                    "-to", keptEnd.toString(),
-                    "-c:v", "libx264",
-                    "-an",
-                    destPath.toString()
-                )
-                logger.info("About to run command: ${commandToLoggableString(command)}")
-                ProcessBuilder(command).redirectErrorStream(true)
-                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .start()
-                    .waitFor()
-                if (!Files.exists(destPath)) {
-                    logger.error("Song $id: Failed to cut part $fileIndex")
-                    continue@sources
-                }
-            }
-            if ((videoSource.includeEndOfVideo) && !videoSource.cuts.isNullOrEmpty()) {
-                val lastPartStart = videoSource.cuts.last().cutEnd
-                val lastPartIndex = destVideoParts.size + 1
-                val destFilename = "${id}_$lastPartIndex.mp4"
-                val destPath = stepCraftDirectory.getVideoOutputFile(destFilename)
-                destVideoParts.add(destPath)
-
-                // ffmpeg -i input.mp4 -ss 74.123 -to 84.456 -c:v libx264 -an output.mp4
-                val command = listOf(
-                    ffmpegPath,
-                    "-i", sourcePath.toString(),
-                    "-ss", lastPartStart.toString(),
-                    "-c:v", "libx264",
-                    "-an",
-                    destPath.toString()
-                )
-                logger.info("About to run command: ${commandToLoggableString(command)}")
-                ProcessBuilder(command).redirectErrorStream(true)
-                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .start()
-                    .waitFor()
-                if (!Files.exists(destPath)) {
-                    logger.error("Song $id: Failed to cut part $lastPartIndex")
-                    continue@sources
-                }
-            }
+            val destVideoParts = splitVideo(
+                cuts = videoSource.cuts,
+                songId = id,
+                source = sourcePath,
+                includeEndOfVideo = videoSource.includeEndOfVideo
+            ) ?: continue@sources
             val concatenatedDestFilename = if (videoSource.makeSeamless) {
                 "${id}_notseamless.mp4"
             } else {
