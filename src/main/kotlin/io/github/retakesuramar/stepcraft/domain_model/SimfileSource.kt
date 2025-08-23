@@ -6,8 +6,8 @@ sealed class SimfileSource {
     data class ZivSource(val zivId: Int) : SimfileSource()
     data class DdrukSource(val packName: String, val songName: String) : SimfileSource()
 
-    fun getStockroomDirectoryRelativePath() = when (this) {
-        is ZivSource -> Path.of(this.zivId.toString())
-        is DdrukSource -> Path.of(this.packName).resolve(this.songName)
+    fun getStockroomDirectoryName() = when (this) {
+        is ZivSource -> "ziv-${this.zivId}"
+        is DdrukSource -> "ddruk-${this.packName.replace(" ","")}-${this.songName.replace(" ","")}"
     }
 }

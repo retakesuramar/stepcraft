@@ -134,8 +134,7 @@ class StepCraftDirectory {
                 logger.error("Could not find downloaded ZIP file $zipFilename")
                 continue
             }
-            val targetDirectoryRelativePath = simfile.getStockroomDirectoryRelativePath()
-            val targetDirectory = stockRoomDirectory.resolve(targetDirectoryRelativePath)
+            val targetDirectory = stockRoomDirectory.resolve(simfile.getStockroomDirectoryName())
             if (!Files.exists(targetDirectory)) {
                 Files.createDirectory(targetDirectory)
             }
@@ -154,7 +153,7 @@ class StepCraftDirectory {
     ) {
         for ((group, idsAndSources) in songDirectoryStructure) {
             for ((id, source) in idsAndSources) {
-                val sourcePath = stockRoomDirectory.resolve(source.getStockroomDirectoryRelativePath())
+                val sourcePath = stockRoomDirectory.resolve(source.getStockroomDirectoryName())
                 val destPath = stagingDirectory.resolve(group).resolve(id)
                 val groupPath = stagingDirectory.resolve(group)
                 if (!Files.exists(groupPath)) {
@@ -170,12 +169,12 @@ class StepCraftDirectory {
     }
 
     fun getStockroomVideo(simfileSource: SimfileSource): Path? {
-        val directoryPath = stockRoomDirectory.resolve(simfileSource.getStockroomDirectoryRelativePath())
+        val directoryPath = stockRoomDirectory.resolve(simfileSource.getStockroomDirectoryName())
         return BestFileFinder.getBestVideoFile(directoryPath)
     }
 
     fun getStockroomAudio(simfileSource: SimfileSource): Path? {
-        val directoryPath = stockRoomDirectory.resolve(simfileSource.getStockroomDirectoryRelativePath())
+        val directoryPath = stockRoomDirectory.resolve(simfileSource.getStockroomDirectoryName())
         return BestFileFinder.getBestMusicFile(directoryPath)
     }
 
