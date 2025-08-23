@@ -58,13 +58,14 @@ class DownloadManager(
                 return@forEach
             }
             val downloadLogFile = stepCraftDirectory.getVideoDownloadLogFile(filename)
-            logger.info("About to download a video (it was not in the cache)")
-            val process = ProcessBuilder(
+            val command = listOf(
                 ytDlpPath,
                 "-f", "bv[height<=600]",
                 "-o", destFile.toString(),
                 url
-            ).redirectOutput(downloadLogFile.toFile())
+            )
+            logger.info("About to download a video (it was not in the cache); command to run is: ${commandToLoggableString(command)}")
+            val process = ProcessBuilder(command).redirectOutput(downloadLogFile.toFile())
                 .redirectErrorStream(true)
                 .start()
             val exitValue = process.onExit().asDeferred().await().exitValue()

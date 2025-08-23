@@ -2,8 +2,6 @@ package io.github.retakesuramar.stepcraft
 
 import io.github.retakesuramar.stepcraft.domain_model.VideoSource
 import io.github.retakesuramar.stepcraft.domain_model.VideoSourceOrigin
-import io.github.retakesuramar.stepcraft.json_model.VideoSourceDto
-import io.github.retakesuramar.stepcraft.json_model.VideoSourceType
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
@@ -24,7 +22,7 @@ class VideoManager(
     }
 
     private fun concatLosslessNoSpaces(inputs: List<Path>, output: Path) {
-        val process = ProcessBuilder(
+        val command = listOf(
             ffmpegPath,
             "-f", "concat",
             "-safe", "0",
@@ -33,7 +31,10 @@ class VideoManager(
             "-c", "copy",
             "-movflags", "+faststart",
             output.toString()
-        ).redirectErrorStream(true)
+        )
+        logger.info("About to run command: ${commandToLoggableString(command)}")
+        val process = ProcessBuilder(command).redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             .start()
 
         process.outputStream.bufferedWriter().use { writer ->
@@ -42,8 +43,6 @@ class VideoManager(
                 writer.write("file ${sanitizedInput}\n")
             }
         }
-
-        process.inputStream.bufferedReader().use { it.forEachLine { /* consume logs */ } }
 
         process.waitFor()
     }
@@ -66,7 +65,7 @@ class VideoManager(
                 destVideoParts.add(destPath)
 
                 // ffmpeg -i input.mp4 -ss 74.123 -to 84.456 -c:v libx264 -an output.mp4
-                ProcessBuilder(
+                val command = listOf(
                     ffmpegPath,
                     "-i", sourcePath.toString(),
                     "-ss", cut.cutStart.toString(),
@@ -74,7 +73,10 @@ class VideoManager(
                     "-c:v", "libx264",
                     "-an",
                     destPath.toString()
-                ).redirectErrorStream(true)
+                )
+                logger.info("About to run command: ${commandToLoggableString(command)}")
+                ProcessBuilder(command).redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .start()
                     .waitFor()
                 if (!Files.exists(destPath)) {
@@ -101,7 +103,7 @@ class VideoManager(
                 val finalDestFilename = "$id.mp4"
                 val finalDestPath = stepCraftDirectory.getVideoOutputFile(finalDestFilename)
                 // ffmpeg.exe -i source.mp4 -filter_complex [0:v]split[f][r];[f]setpts=N/FRAME_RATE/TB[fwd];[r]reverse,trim=start_frame=1,setpts=N/FRAME_RATE/TB[rev];[fwd][rev]concat=n=2:v=1:a=0[v] -map [v] -c:v libx264 -crf 18 -preset medium -pix_fmt yuv420p -movflags +faststart dest.mp4
-                ProcessBuilder(
+                val command = listOf(
                     ffmpegPath,
                     "-i", concatenatedDestPath.toString(),
                     "-filter_complex",
@@ -113,7 +115,10 @@ class VideoManager(
                     "-pix_fmt", "yuv420p",
                     "-movflags", "+faststart",
                     finalDestPath.toString()
-                ).redirectErrorStream(true)
+                )
+                logger.info("About to run command: ${commandToLoggableString(command)}")
+                ProcessBuilder(command).redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .start()
                     .waitFor()
                 if (!Files.exists(finalDestPath)) {
@@ -163,14 +168,17 @@ class VideoManager(
 
             //  - ffmpeg -ss 5 -i input.ogg -acodec libvorbis -q:a 5 output.ogg
             //  - ffmpeg -ss 5 -i input.mp3 -acodec libmp3lame -b:a 192k output.mp3
-            ProcessBuilder(
+            val command = listOf(
                 ffmpegPath,
                 "-ss", offset.toString(),
                 "-i", audioSource.toString(),
                 "-acodec", codec,
                 qualitySwitch, qualityValue,
-                newVideoFile.toString()
-            ).redirectErrorStream(true)
+                newAudioFile.toString()
+            )
+            logger.info("About to run command: ${commandToLoggableString(command)}")
+            ProcessBuilder(command).redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .start()
                 .waitFor()
             if (!Files.exists(newVideoFile)) {
