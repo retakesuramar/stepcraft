@@ -41,7 +41,7 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         configFilePath = configFilePath,
         specificIds = specificIds
     )
-    // TODO: Support different group dimensions, probably passed on the command line
+    // TODO: Support different group dimensions, probably passed on the command line; it will require stats.xml manipulation to change dimension
     val groupDimension = libraryConfig.getDefaultGroupDimension()
     if (!libraryConfig.checkGroupDimensionIsValid(groupDimension)) return
 
