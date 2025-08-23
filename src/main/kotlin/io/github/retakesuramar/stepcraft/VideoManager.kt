@@ -93,6 +93,8 @@ class VideoManager(
             val concatenatedDestPath = stepCraftDirectory.getVideoOutputFile(concatenatedDestFilename)
             if (videoSource.cuts.isNullOrEmpty()) {
                 Files.copy(sourcePath, concatenatedDestPath)
+            } else if (destVideoParts.size == 1) {
+                Files.copy(destVideoParts.single(), concatenatedDestPath)
             } else {
                 concatLosslessNoSpaces(destVideoParts.toList(), concatenatedDestPath)
             }
