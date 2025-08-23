@@ -60,7 +60,8 @@ class VideoManager(
             }
             val destVideoParts = mutableListOf<Path>()
             for ((index,cut) in videoSource.cuts.orEmpty().withIndex()) {
-                val destFilename = "${id}_$index.mp4"
+                val fileIndex = index+1
+                val destFilename = "${id}_$fileIndex.mp4"
                 val destPath = stepCraftDirectory.getVideoOutputFile(destFilename)
                 destVideoParts.add(destPath)
 
@@ -80,7 +81,7 @@ class VideoManager(
                     .start()
                     .waitFor()
                 if (!Files.exists(destPath)) {
-                    logger.error("Song $id: Failed to cut part $index")
+                    logger.error("Song $id: Failed to cut part $fileIndex")
                     continue@sources
                 }
             }
