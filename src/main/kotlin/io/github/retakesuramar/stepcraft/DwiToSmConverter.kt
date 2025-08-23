@@ -262,9 +262,9 @@ object DwiToSmConverter {
         smLines.add("$tab${dwiChart.rating}:")
         smLines.add("$tab:") // Groove Radar
 
+        val currentlyHolding = mutableSetOf<StepDirection>()
         for (dwiMeasure in dwiChart.measures) {
             val measureLines = mutableListOf<String>()
-            val currentlyHolding = mutableSetOf<StepDirection>()
             for (beat in dwiMeasure.beats) {
                 val beatLine = StringBuilder()
                 val beatStepMinusHold = beat.step - beat.hold
