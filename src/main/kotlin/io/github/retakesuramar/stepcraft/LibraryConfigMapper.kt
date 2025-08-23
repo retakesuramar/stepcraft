@@ -37,7 +37,6 @@ object LibraryConfigMapper {
     }.let {
         VideoSource(
             origin = it,
-            speedMod = videoSourceDto.speedMod,
             cuts = videoSourceDto.cuts?.map{ cut ->
                 if (cut.size == 2)
                     Cut(cut[0], cut[1])
