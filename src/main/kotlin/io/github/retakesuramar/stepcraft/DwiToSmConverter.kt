@@ -56,14 +56,33 @@ object DwiToSmConverter {
         } else false
     }
 
-    // TODO: Support other formats of DWI where the entire measure is on one line / the measure contains parentheses
+    private fun expectedMeasureLength(measureCandidate: String): Int {
+        var result = 0
+        var notes = 0
+
+        while (result < measureCandidate.length && notes < 8) {
+            if (result + 2 < measureCandidate.length && measureCandidate[result + 1] == '!') {
+                // 3-char note like "A!2" or "2!4"
+                result += 3
+            } else {
+                // 1-char note like "A" or "7"
+                result += 1
+            }
+            notes++
+        }
+
+        return if (notes < 8) {
+            val numberOfBangs = measureCandidate.count {it == '!'}
+            return 8 + (2 * numberOfBangs)
+        } else result
+    }
+
+    // TODO: Support other formats of DWI where the measure contains parentheses
     private fun isValidMeasure(measure: String): Boolean {
         val validMeasureChars = (0..9).map{it.toString()} + "!AB".toCharArray().map{it.toString()}
             .minus("5")
         if (measure.any{!validMeasureChars.contains(it.toString())}) return false
-        val numberOfBangs = measure.count {it == '!'}
-        val expectedLength = 8 + (2 * numberOfBangs)
-        return (measure.length == expectedLength)
+        return (measure.length == expectedMeasureLength(measure))
     }
 
     private fun Char.toDwiEighthBeatSet() = when (this) {
@@ -81,22 +100,97 @@ object DwiToSmConverter {
         else -> null
     }
 
+    private fun indexOfThirdColon(line: String): Int {
+        var index = -1
+        repeat (3) {
+            index = line.indexOf(':', index+1)
+            if (index == -1) return -1
+        }
+        return index
+    }
+
+    private fun splitMeasuresIfNecessary(dwiLines: List<String>): List<String> {
+        val resultList = dwiLines.toMutableList()
+        var counter = 0
+        var insideChart = false
+        while (counter < resultList.size) {
+            if (!insideChart && !resultList[counter].startsWith("#SINGLE") && !resultList[counter].startsWith("#DOUBLE")) {
+                counter++
+                continue
+            }
+            if (insideChart) {
+                if (resultList[counter].contains(";")) {
+                    if (resultList[counter].substringBefore(";").isNotBlank()) {
+                        val newLine = ";" + resultList[counter].substringAfter(";")
+                        resultList.add(counter+1, newLine)
+                        resultList[counter] = resultList[counter].substringBefore(";")
+                    } else if (resultList[counter].substringAfter(";").isNotBlank()) {
+                        val newLine = resultList[counter].substringAfter(";")
+                        resultList.add(counter+1, newLine)
+                        resultList[counter] = ";"
+                    }
+                    if (resultList[counter].trim() == ";") {
+                        resultList[counter] = ";"
+                        insideChart = false
+                        counter++
+                        continue
+                    }
+                }
+                val correctMeasureLength = expectedMeasureLength(resultList[counter])
+                if (resultList[counter].length > correctMeasureLength) {
+                    val newLine = resultList[counter].substring(correctMeasureLength)
+                    resultList.add(counter+1, newLine)
+                    resultList[counter] = resultList[counter].take(correctMeasureLength)
+                    counter++
+                } else if (resultList[counter].length == correctMeasureLength) {
+                    counter++
+                } else { // length < correctMeasureLength
+                    if (((counter+1) < resultList.size) && (!resultList[counter+1].startsWith(";"))) {
+                        resultList[counter] = resultList[counter] + resultList[counter+1]
+                        resultList.removeAt(counter+1)
+                        // process counter line again, as it will have a longer length
+                    } else {
+                        resultList.removeAt(counter)
+                        // process counter line again, as it will now be the next line
+                    }
+                }
+            } else {
+                // Starting a new chart
+                while (resultList[counter].count{it==':'} < 3) {
+                    if (counter == resultList.size) break
+                    resultList[counter] = resultList[counter] + resultList[counter+1]
+                    resultList.removeAt(counter+1)
+                }
+                val indexOfThirdColon = indexOfThirdColon(resultList[counter])
+                val newLine = resultList[counter].substring(indexOfThirdColon+1)
+                if (newLine.isNotBlank()) {
+                    resultList.add(counter + 1, newLine)
+                    resultList[counter] = resultList[counter].substring(0, indexOfThirdColon+1)
+                }
+                insideChart = true
+                counter++
+            }
+        }
+        return resultList
+    }
+
     private fun parseDwi(
         dwiLines: List<String>
     ): Pair<Map<DwiMetadataType, String>,List<DwiChart>>? {
         val dwiMetadata = mutableMapOf<DwiMetadataType, String>()
         val dwiCharts = mutableListOf<DwiChart>()
+        val newDwiLines = splitMeasuresIfNecessary(dwiLines)
 
         var currentChart: DwiChart? = null
         val currentChartMeasures = mutableListOf<DwiMeasure>()
-        for (line in dwiLines) {
+        for (line in newDwiLines) {
             if (currentChart != null) {
                 if (line.trim() == ";") {
                     dwiCharts.add(currentChart.copy(measures = currentChartMeasures.toList()))
                     currentChart = null
                     currentChartMeasures.clear()
                 } else if (!isValidMeasure(line)) {
-                    logger.error("Invalid measure found")
+                    logger.error("Invalid measure found: $line")
                     return null
                 } else {
                     var cursor = 0
