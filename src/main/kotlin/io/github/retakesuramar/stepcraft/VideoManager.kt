@@ -164,7 +164,9 @@ class VideoManager(
     }
 
     fun produceVideos() {
+        val alreadyProduced = mutableSetOf<String>()
         sources@for ((songId,sourceList) in videoSourcesToProduce) {
+            if (alreadyProduced.contains(songId)) continue@sources
             if (sourceList.size > 1) {
                 logger.error("Song $songId: Support for concatenating multiple videos is not yet implemented, only the first video will be read")
             }
@@ -208,9 +210,10 @@ class VideoManager(
                 logger.error("Failed to create concatenated video for song $songId")
                 continue@sources
             }
+
+            val finalDestFilename = "$songId.mp4"
+            val finalDestPath = stepCraftDirectory.getVideoOutputFile(finalDestFilename)
             if (videoSource.makeSeamless) {
-                val finalDestFilename = "$songId.mp4"
-                val finalDestPath = stepCraftDirectory.getVideoOutputFile(finalDestFilename)
                 makeSeamless(
                     source = concatenatedDestPath,
                     dest = finalDestPath
@@ -218,6 +221,15 @@ class VideoManager(
                 if (!Files.exists(finalDestPath)) {
                     logger.error("Failed to create seamless video for song $songId")
                     continue@sources
+                }
+            }
+
+            for ((otherSongId,otherSourceList) in videoSourcesToProduce) {
+                if ((songId != otherSongId) && (sourceList == otherSourceList)) {
+                    val otherDestFilename = "$otherSongId.mp4"
+                    val otherDestPath = stepCraftDirectory.getVideoOutputFile(otherDestFilename)
+                    Files.copy(finalDestPath, otherDestPath)
+                    alreadyProduced.add(otherSongId)
                 }
             }
         }
