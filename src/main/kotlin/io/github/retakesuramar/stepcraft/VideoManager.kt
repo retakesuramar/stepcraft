@@ -138,6 +138,31 @@ class VideoManager(
         return destVideoParts.toList()
     }
 
+    private fun makeSeamless(
+        source: Path,
+        dest: Path
+    ) {
+        // ffmpeg.exe -i source.mp4 -filter_complex [0:v]split[f][r];[f]setpts=N/FRAME_RATE/TB[fwd];[r]reverse,trim=start_frame=1,setpts=N/FRAME_RATE/TB[rev];[fwd][rev]concat=n=2:v=1:a=0[v] -map [v] -c:v libx264 -crf 18 -preset medium -pix_fmt yuv420p -movflags +faststart dest.mp4
+        val command = listOf(
+            ffmpegPath,
+            "-i", source.toString(),
+            "-filter_complex",
+            "[0:v]split[f][r];[f]setpts=N/FRAME_RATE/TB[fwd];[r]reverse,trim=start_frame=1,setpts=N/FRAME_RATE/TB[rev];[fwd][rev]concat=n=2:v=1:a=0[v]",
+            "-map", "[v]",
+            "-c:v", "libx264",
+            "-crf", "18",
+            "-preset", "medium",
+            "-pix_fmt", "yuv420p",
+            "-movflags", "+faststart",
+            dest.toString()
+        )
+        logger.info("About to run command: ${commandToLoggableString(command)}")
+        ProcessBuilder(command).redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .start()
+            .waitFor()
+    }
+
     fun produceVideos() {
         sources@for ((songId,sourceList) in videoSourcesToProduce) {
             if (sourceList.size > 1) {
@@ -186,25 +211,10 @@ class VideoManager(
             if (videoSource.makeSeamless) {
                 val finalDestFilename = "$songId.mp4"
                 val finalDestPath = stepCraftDirectory.getVideoOutputFile(finalDestFilename)
-                // ffmpeg.exe -i source.mp4 -filter_complex [0:v]split[f][r];[f]setpts=N/FRAME_RATE/TB[fwd];[r]reverse,trim=start_frame=1,setpts=N/FRAME_RATE/TB[rev];[fwd][rev]concat=n=2:v=1:a=0[v] -map [v] -c:v libx264 -crf 18 -preset medium -pix_fmt yuv420p -movflags +faststart dest.mp4
-                val command = listOf(
-                    ffmpegPath,
-                    "-i", concatenatedDestPath.toString(),
-                    "-filter_complex",
-                    "[0:v]split[f][r];[f]setpts=N/FRAME_RATE/TB[fwd];[r]reverse,trim=start_frame=1,setpts=N/FRAME_RATE/TB[rev];[fwd][rev]concat=n=2:v=1:a=0[v]",
-                    "-map", "[v]",
-                    "-c:v", "libx264",
-                    "-crf", "18",
-                    "-preset", "medium",
-                    "-pix_fmt", "yuv420p",
-                    "-movflags", "+faststart",
-                    finalDestPath.toString()
+                makeSeamless(
+                    source = concatenatedDestPath,
+                    dest = finalDestPath
                 )
-                logger.info("About to run command: ${commandToLoggableString(command)}")
-                ProcessBuilder(command).redirectErrorStream(true)
-                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .start()
-                    .waitFor()
                 if (!Files.exists(finalDestPath)) {
                     logger.error("Failed to create seamless video for song $songId")
                     continue@sources
