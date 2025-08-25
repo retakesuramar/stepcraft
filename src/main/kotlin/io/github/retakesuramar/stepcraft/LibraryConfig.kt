@@ -126,8 +126,8 @@ class LibraryConfig(
         } == true
     }
 
-    fun anySongHasIntroVideo() = config.songs.any { song ->
-        song.introVideo != null
+    fun songsWithIntroVideos() = config.songs.mapNotNull { song ->
+        song.introVideo?.let{song.id}
     }
 
     fun getRelevantStockVideoPackDependencies() = config.stockVideoPackDependencies.filter { (videoPack, _) ->

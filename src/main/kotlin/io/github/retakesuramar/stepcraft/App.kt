@@ -51,8 +51,8 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         return
     }
     val introVideosOutputDir = globalProperties.getIntroVideosOutputDir()
-    val anySongHasIntroVideo = libraryConfig.anySongHasIntroVideo()
-    if ((introVideosOutputDir == null) && anySongHasIntroVideo) {
+    val songIdsWithIntroVideos = libraryConfig.songsWithIntroVideos()
+    if ((introVideosOutputDir == null) && songIdsWithIntroVideos.isNotEmpty()) {
         logger.error("A song has an intro video but the intro video output directory was not provided")
         return
     }
@@ -68,14 +68,13 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         return@process
     }
     if (introVideosOutputDir != null) {
-        val allSongIds = songDirectoryStructure.values.flatten().map { it.first }
-        externalDirectoryManager.firstExistingInputVideoDirectory(allSongIds)?.let {
+        externalDirectoryManager.firstExistingInputVideoDirectory(songIdsWithIntroVideos)?.let {
             logger.error("Song $it (and possibly others) already exist in the intro video output directory. Delete them or specify a different output directory")
             return@process
         }
-        if (anySongHasIntroVideo && externalDirectoryManager.introVideoRootLuaExists()) {
+        if (songIdsWithIntroVideos.isNotEmpty() && externalDirectoryManager.introVideoRootLuaExists()) {
             logger.error("A song has an intro video but default.lua already exists in the intro video output directory")
-            return@process
+            return
         }
     }
 
