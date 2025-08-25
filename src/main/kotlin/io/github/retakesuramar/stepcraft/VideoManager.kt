@@ -239,10 +239,15 @@ class VideoManager(
                 source = sourcePath,
                 includeEndOfVideo = videoSource.includeEndOfVideo
             ) ?: continue@sources
-            val concatenatedDestFilename = if (videoSource.makeSeamless) {
-                "${songId}_notseamless.mp4"
+            val concatenatedDestFilenameExtension = if (videoSource.cuts.isNullOrEmpty()) {
+                sourcePath.fileName.toString().substringAfterLast(".")
             } else {
-                "$songId.mp4"
+                "mp4"
+            }
+            val concatenatedDestFilename = if (videoSource.makeSeamless) {
+                "${songId}_notseamless.$concatenatedDestFilenameExtension"
+            } else {
+                "$songId.$concatenatedDestFilenameExtension"
             }
             val concatenatedDestPath = stepCraftDirectory.getVideoOutputFile(concatenatedDestFilename)
             if (videoSource.cuts.isNullOrEmpty()) {
