@@ -163,6 +163,42 @@ class VideoManager(
             .waitFor()
     }
 
+    private fun remux(
+        source: Path,
+        dest: Path
+    ) {
+        // ffmpeg -i in.mp4 -c:v libx264 -an -movflags +faststart out.mp4
+        val command = listOf(
+            ffmpegPath,
+            "-i", source.toString(),
+            "-c:v", "libx264",
+            "-an",
+            "-movflags", "+faststart",
+            dest.toString()
+        )
+        logger.info("About to run command: ${commandToLoggableString(command)}")
+        ProcessBuilder(command).redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .start()
+            .waitFor()
+    }
+
+    fun processIdenticalVideos(
+        songId: String,
+        producedVideo: Path
+    ): Set<String> {
+        val newlyProduced = mutableSetOf<String>()
+        for ((otherSongId,otherSourceList) in videoSourcesToProduce) {
+            if ((songId != otherSongId) && (videoSourcesToProduce[songId] == otherSourceList)) {
+                val otherDestFilename = "$otherSongId.mp4"
+                val otherDestPath = stepCraftDirectory.getVideoOutputFile(otherDestFilename)
+                Files.copy(producedVideo, otherDestPath)
+                newlyProduced.add(otherSongId)
+            }
+        }
+        return newlyProduced.toSet()
+    }
+
     fun produceVideos() {
         val alreadyProduced = mutableSetOf<String>()
         sources@for ((songId,sourceList) in videoSourcesToProduce) {
@@ -176,7 +212,7 @@ class VideoManager(
                 logger.error("Song $songId: Could not find video path")
                 continue
             }
-            if (videoSource.cuts.isNullOrEmpty() && !videoSource.makeSeamless) {
+            if (videoSource.cuts.isNullOrEmpty() && !videoSource.makeSeamless && (videoSource.origin !is VideoSourceOrigin.HostedVideoSource)) {
                 val sourcePathFilename = sourcePath.fileName.toString()
                 val destPathFilename = when {
                     sourcePathFilename.lowercase().endsWith(".avi") -> "$songId.avi"
@@ -184,6 +220,16 @@ class VideoManager(
                 }
                 val destPath = stepCraftDirectory.getVideoOutputFile(destPathFilename)
                 Files.copy(sourcePath, destPath)
+                continue
+            } else if (videoSource.cuts.isNullOrEmpty() && !videoSource.makeSeamless) {
+                // remux
+                val destPathFilename = "$songId.mp4"
+                val destPath = stepCraftDirectory.getVideoOutputFile(destPathFilename)
+                remux(sourcePath, destPath)
+                alreadyProduced.addAll(processIdenticalVideos(
+                    songId = songId,
+                    producedVideo = destPath
+                ))
                 continue
             }
 
@@ -224,14 +270,10 @@ class VideoManager(
                 }
             }
 
-            for ((otherSongId,otherSourceList) in videoSourcesToProduce) {
-                if ((songId != otherSongId) && (sourceList == otherSourceList)) {
-                    val otherDestFilename = "$otherSongId.mp4"
-                    val otherDestPath = stepCraftDirectory.getVideoOutputFile(otherDestFilename)
-                    Files.copy(finalDestPath, otherDestPath)
-                    alreadyProduced.add(otherSongId)
-                }
-            }
+            alreadyProduced.addAll(processIdenticalVideos(
+                songId = songId,
+                producedVideo = finalDestPath
+            ))
         }
     }
 
