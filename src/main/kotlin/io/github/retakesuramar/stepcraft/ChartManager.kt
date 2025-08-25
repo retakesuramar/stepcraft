@@ -1,8 +1,6 @@
 package io.github.retakesuramar.stepcraft
 
-import io.github.retakesuramar.stepcraft.DwiToSmConverter
 import io.github.retakesuramar.stepcraft.domain_model.SongManipulations
-import io.github.retakesuramar.stepcraft.ChartFormat
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.readLines
@@ -216,14 +214,14 @@ class ChartManager {
 
             val chartOffsetStr = String.format("%.3f", songManipulations.videoOverride.chartOffset)
             val speedModStr = String.format("%.3f", songManipulations.videoOverride.overallSpeedMod)
-            val fiveAndSix = when {
-                songManipulations.videoOverride.loop && songManipulations.videoOverride.stretch -> "1=0" // StretchRewind
-                songManipulations.videoOverride.loop && !songManipulations.videoOverride.stretch -> "0=0" // Not StretchNoLoop or StretchRewind; will still loop
-                songManipulations.videoOverride.stretch -> "0=1" // StretchNoLoop
+            val fiveToSeven = when {
+                songManipulations.videoOverride.loop && songManipulations.videoOverride.stretch -> "1=0=StretchRewind" // StretchRewind
+                songManipulations.videoOverride.loop && !songManipulations.videoOverride.stretch -> "0=0=" // Not StretchNoLoop or StretchRewind; will still loop
+                songManipulations.videoOverride.stretch -> "0=1=" // StretchNoLoop
                 else -> return logger.error("Song $songId: stretch and loop can't both be false").let{false}
             }
             val bgChangesLines = listOf(
-                "#BGCHANGES:$chartOffsetStr=$newVideoFilename=$speedModStr=0=$fiveAndSix=====,",
+                "#BGCHANGES:$chartOffsetStr=$newVideoFilename=$speedModStr=0=$fiveToSeven====,",
                 "99999=-nosongbg-=1.000=0=0=0 // don't automatically add -songbackground-",
                 ";"
             )
