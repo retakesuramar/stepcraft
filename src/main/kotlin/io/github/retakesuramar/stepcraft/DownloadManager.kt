@@ -7,6 +7,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import kotlinx.coroutines.future.asDeferred
+import kotlin.jvm.optionals.getOrNull
 
 class DownloadManager(
     private val stepCraftDirectory: StepCraftDirectory,
@@ -22,13 +23,13 @@ class DownloadManager(
             val escapedPackName = simfileSource.packName
                 .replace(" ", "%20")
                 .replace("(", "%28")
-                .replace("(", "%29")
+                .replace(")", "%29")
             "https://web.archive.org/web/20191101204247if_/http://makou.pestermom.com:80/ddruk/$escapedPackName.zip"
         }
     }
 
     suspend fun downloadAll() {
-        val client = HttpClient.newBuilder().build()
+        val client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
         var simfilesToGo = simfilesToDownload.size
         if (simfilesToGo > 0) {
             logger.info("About to download or cache-verify $simfilesToGo simfile(s)")

@@ -36,12 +36,23 @@ class StepCraftDirectory {
         return globalProperties.checkInstallation()
     }
 
+    private fun deleteIfZeroLength(path: Path) {
+        if (Files.exists(path)) {
+            val size = Files.size(path)
+            if (size == 0L) {
+                Files.delete(path)
+            }
+        }
+    }
+
     fun getCacheFileIfNotExists(filename: String) = cacheDirectory.takeIf{Files.exists(it) && Files.isDirectory(it)}
         ?.resolve(filename)
+        ?.also{deleteIfZeroLength(it)}
         ?.takeIf{!Files.exists(it)}
 
     fun getCacheFileIfExists(filename: String) = cacheDirectory.takeIf{Files.exists(it) && Files.isDirectory(it)}
         ?.resolve(filename)
+        ?.also{deleteIfZeroLength(it)}
         ?.takeIf{Files.exists(it)}
 
     fun getVideoDownloadLogFile(videoFilename: String) : Path {
