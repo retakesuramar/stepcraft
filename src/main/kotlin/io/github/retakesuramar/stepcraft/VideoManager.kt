@@ -142,7 +142,7 @@ class VideoManager(
         source: Path,
         dest: Path
     ) {
-        // ffmpeg.exe -i source.mp4 -filter_complex [0:v]split[f][r];[f]setpts=N/FRAME_RATE/TB[fwd];[r]reverse,trim=start_frame=1,setpts=N/FRAME_RATE/TB[rev];[fwd][rev]concat=n=2:v=1:a=0[v] -map [v] -c:v libx264 -crf 18 -preset medium -pix_fmt yuv420p -movflags +faststart dest.mp4
+        // ffmpeg.exe -i source.mp4 -filter_complex [0:v]split[f][r];[f]setpts=N/FRAME_RATE/TB[fwd];[r]reverse,trim=start_frame=1,setpts=N/FRAME_RATE/TB[rev];[fwd][rev]concat=n=2:v=1:a=0[v] -map [v] -c:v libx264 -preset medium -pix_fmt yuv420p -movflags +faststart dest.mp4
         val command = listOf(
             ffmpegPath,
             "-i", source.toString(),
@@ -150,7 +150,6 @@ class VideoManager(
             "[0:v]split[f][r];[f]setpts=N/FRAME_RATE/TB[fwd];[r]reverse,trim=start_frame=1,setpts=N/FRAME_RATE/TB[rev];[fwd][rev]concat=n=2:v=1:a=0[v]",
             "-map", "[v]",
             "-c:v", "libx264",
-            "-crf", "18",
             "-preset", "medium",
             "-pix_fmt", "yuv420p",
             "-movflags", "+faststart",
