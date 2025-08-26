@@ -10,6 +10,7 @@ object DwiToSmConverter {
         TITLE,
         ARTIST,
         BPM,
+        DISPLAYBPM,
         GAP,
         SAMPLESTART,
         SAMPLELENGTH
@@ -148,10 +149,14 @@ object DwiToSmConverter {
                     if (((counter+1) < resultList.size) && (!resultList[counter+1].startsWith(";"))) {
                         resultList[counter] = resultList[counter] + resultList[counter+1]
                         resultList.removeAt(counter+1)
-                        // process counter line again, as it will have a longer length
+                        // process counter line again, as it will now have a longer length
                     } else {
-                        resultList.removeAt(counter)
-                        // process counter line again, as it will now be the next line
+                        // DWI seems to sometimes omit trailing zeros on the last measure
+                        val newLine = StringBuilder()
+                        newLine.append(resultList[counter])
+                        val numZerosToAdd = correctMeasureLength - resultList[counter].length
+                        resultList[counter] = resultList[counter] + "0".repeat(numZerosToAdd)
+                        counter++
                     }
                 }
             } else {
@@ -243,11 +248,32 @@ object DwiToSmConverter {
         }
         val bgFileName = bgFileNames.firstOrNull()
         val bannerFileNames = pngFiles - bgFileNames
+
+        var computedBannerFilename: String? = null
         if (bannerFileNames.size > 1) {
-            logger.error("More than one banner found, such as ${bannerFileNames[0]}")
-            return null
+            // Try to find correct filename by reference to bg
+            if (bgFileName != null) {
+                val bannerFileNameFromBg = "${bgFileName.substringBeforeLast("-bg.png")}.png"
+                if (bannerFileNames.contains(bannerFileNameFromBg)) {
+                    computedBannerFilename = bannerFileNameFromBg
+                }
+            } else {
+                // Try to find correct filename from any other file which may be a superset
+                val longestBannerFileName = bannerFileNames.maxBy{it.length}
+                if (longestBannerFileName.contains("-")) {
+                    val bannerFileNameFromLongest = "${longestBannerFileName.substringBeforeLast("-")}.png"
+                    if (bannerFileNames.contains(bannerFileNameFromLongest)) {
+                        computedBannerFilename = bannerFileNameFromLongest
+                    }
+                }
+            }
+            if (computedBannerFilename == null) {
+                logger.error("More than one banner found, such as ${bannerFileNames[0]}. Cannot continue with conversion")
+                return null
+            }
         }
-        val bannerFileName = bannerFileNames.firstOrNull()
+
+        val bannerFileName = computedBannerFilename ?: bannerFileNames.firstOrNull()
         return Pair(bannerFileName,bgFileName)
     }
 
@@ -312,6 +338,10 @@ object DwiToSmConverter {
             smLines.add("#SAMPLELENGTH:$converted;")
         }
         smLines.add("#SELECTABLE:YES;")
+        dwiMetadata[DwiMetadataType.DISPLAYBPM]?.let {
+            val converted = ensureSixDecimalPlaces(it)
+            smLines.add("#DISPLAYBPM:$converted;")
+        }
         dwiMetadata[DwiMetadataType.BPM]?.let {
             val converted = ensureSixDecimalPlaces(it)
             smLines.add("#BPMS:0.000000=$converted")
