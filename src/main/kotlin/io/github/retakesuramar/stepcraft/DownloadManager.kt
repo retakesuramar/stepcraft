@@ -7,7 +7,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import kotlinx.coroutines.future.asDeferred
-import kotlin.jvm.optionals.getOrNull
+import java.nio.file.Path
 
 class DownloadManager(
     private val stepCraftDirectory: StepCraftDirectory,
@@ -26,6 +26,23 @@ class DownloadManager(
                 .replace(")", "%29")
             "https://web.archive.org/web/20191101204247if_/http://makou.pestermom.com:80/ddruk/$escapedPackName.zip"
         }
+    }
+
+    private fun getYtDlpCommand(
+        url: String,
+        destFile: Path,
+        host: String
+    ): List<String> {
+        val command = mutableListOf<String>()
+        command.add(ytDlpPath)
+        if (host != "wbm") {
+            command.addAll(listOf("-f", "bv[height<=600]"))
+        }
+        command.addAll(listOf(
+            "-o", destFile.toString(),
+            url
+        ))
+        return command.toList()
     }
 
     suspend fun downloadAll() {
@@ -58,7 +75,7 @@ class DownloadManager(
             logger.info("About to download or cache-verify $videosToGo video(s)")
         }
         videoUrlsToDownload.forEach { url ->
-            val filename = getFilenameFromVideoUrl(url, logger) ?: run {
+            val (filename, host) = getFilenameAndHostFromVideoUrl(url, logger) ?: run {
                 videosToGo--
                 logger.error("Unexpected video URL $url")
                 return@forEach
@@ -69,11 +86,10 @@ class DownloadManager(
                 return@forEach
             }
             val downloadLogFile = stepCraftDirectory.getVideoDownloadLogFile(filename)
-            val command = listOf(
-                ytDlpPath,
-                "-f", "bv[height<=600]",
-                "-o", destFile.toString(),
-                url
+            val command = getYtDlpCommand(
+                url = url,
+                destFile = destFile,
+                host = host
             )
             logger.info("About to download a video (it was not in the cache); command to run is: ${commandToLoggableString(command)}")
             val process = ProcessBuilder(command).redirectOutput(downloadLogFile.toFile())
@@ -92,9 +108,13 @@ class DownloadManager(
     companion object {
         val VIDEO_ID_REGEXES = mapOf(
             "yt" to listOf(
-                Regex("""https://m\.youtube\.com/watch\?v=([A-Za-z0-9_-]+)$"""),
-                Regex("""https://youtu\.be/([A-Za-z0-9_-]+)$"""),
-                Regex("""https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]+)$""")
+                Regex("""^https://m\.youtube\.com/watch\?v=([A-Za-z0-9_-]+)$"""),
+                Regex("""^https://youtu\.be/([A-Za-z0-9_-]+)$"""),
+                Regex("""^https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]+)$""")
+            ),
+            "wbm" to listOf(
+                Regex("""^http://web\.archive\.org/web/[0-9]{14}/https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]+)$"""),
+                Regex("""^https://web\.archive\.org/web/[0-9]{14}/https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]+)$""")
             )
         )
 
@@ -103,17 +123,22 @@ class DownloadManager(
             is SimfileSource.DdrukSource -> "ddruk-${simfileSource.packName.replace(" ","")}.zip"
         }
 
-        fun getFilenameFromVideoUrl(videoUrl: String, logger: NoCoLogger): String? {
+        fun getFilenameAndHostFromVideoUrl(videoUrl: String, logger: NoCoLogger): Pair<String,String>? {
             for ((host,regexes) in VIDEO_ID_REGEXES) {
                 for (regex in regexes) {
                     val match = regex.find(videoUrl)
                     if (match != null) {
-                        return "$host-${match.groupValues[1]}.mp4"
+                        return Pair("$host-${match.groupValues[1]}.mp4", host)
                     }
                 }
             }
             logger.error("URL did not match any known host: $videoUrl")
             return null
+        }
+
+        fun getFilenameFromVideoUrl(videoUrl: String, logger: NoCoLogger): String? {
+            val (filename, _) = getFilenameAndHostFromVideoUrl(videoUrl, logger) ?: return null
+            return filename
         }
     }
 }
