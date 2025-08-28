@@ -24,6 +24,7 @@ class VideoManager(
     }
 
     private fun concatLosslessNoSpaces(inputs: List<Path>, output: Path) {
+        // ffmpeg -f concat -safe 0 -protocol_whitelist "file,pipe,fd,crypto,data" -i - -c copy -movflags +faststart output.mp4
         val command = listOf(
             ffmpegPath,
             "-f", "concat",
@@ -91,6 +92,7 @@ class VideoManager(
     private fun splitVideo(
         cuts: List<Cut>?,
         songId: String,
+        filenamePrefix: String,
         source: Path,
         includeEndOfVideo: Boolean
     ): List<Path>? {
@@ -98,7 +100,7 @@ class VideoManager(
         val keptPartsExcludingEnd = getKeptPartsExcludingEnd(cuts.orEmpty())
         for ((index, keptPart) in keptPartsExcludingEnd.withIndex()) {
             val fileIndex = index+1
-            val destFilename = "${songId}_$fileIndex.mp4"
+            val destFilename = "${filenamePrefix}_$fileIndex.mp4"
             val dest = stepCraftDirectory.getVideoOutputFile(destFilename)
             destVideoParts.add(dest)
 
@@ -198,80 +200,125 @@ class VideoManager(
         return newlyProduced.toSet()
     }
 
+    private fun produceSource(
+        videoSource: VideoSource,
+        sourcePath: Path,
+        songId: String,
+        filenamePrefix: String
+    ): Boolean {
+        val destVideoParts = splitVideo(
+            cuts = videoSource.cuts,
+            songId = songId,
+            filenamePrefix = filenamePrefix,
+            source = sourcePath,
+            includeEndOfVideo = videoSource.includeEndOfVideo
+        ) ?: return false
+        val concatenatedDestFilenameExtension = if (videoSource.cuts.isNullOrEmpty() && videoSource.makeSeamless) {
+            sourcePath.fileName.toString().substringAfterLast(".")
+        } else {
+            "mp4"
+        }
+        val concatenatedDestFilename = if (videoSource.makeSeamless) {
+            "${filenamePrefix}_notseamless.$concatenatedDestFilenameExtension"
+        } else {
+            "$filenamePrefix.$concatenatedDestFilenameExtension"
+        }
+        val concatenatedDestPath = stepCraftDirectory.getVideoOutputFile(concatenatedDestFilename)
+        if (videoSource.cuts.isNullOrEmpty() && !videoSource.makeSeamless) {
+            // We can assume there will be at least one other source, or we would have short-circuited before this function was ever called
+            // So we need to remux to avoid concatenation errors for the final sourceList concatenation
+            remux(sourcePath, concatenatedDestPath)
+        } else if (videoSource.cuts.isNullOrEmpty()) {
+            Files.copy(sourcePath, concatenatedDestPath)
+        } else if (destVideoParts.size == 1) {
+            Files.copy(destVideoParts.single(), concatenatedDestPath)
+        } else {
+            concatLosslessNoSpaces(destVideoParts.toList(), concatenatedDestPath)
+        }
+        if (!Files.exists(concatenatedDestPath)) {
+            logger.error("Failed to create concatenated video for song $songId")
+            return false
+        }
+
+        if (videoSource.makeSeamless) {
+            val finalDestFilename = "$filenamePrefix.mp4"
+            val finalDestPath = stepCraftDirectory.getVideoOutputFile(finalDestFilename)
+            makeSeamless(
+                source = concatenatedDestPath,
+                dest = finalDestPath
+            )
+            if (!Files.exists(finalDestPath)) {
+                logger.error("Failed to create seamless video for song $songId")
+                return false
+            }
+        }
+        return true
+    }
+
+    private fun getSourcePathsIfAllPresent(sources: List<VideoSource>): List<Path>? {
+        val result = mutableListOf<Path>()
+        for (source in sources) {
+            val candidate = getSourcePath(source)
+            if (candidate == null)
+                return null
+            else
+                result.add(candidate)
+        }
+        return result.toList()
+    }
+
     fun produceVideos() {
         val alreadyProduced = mutableSetOf<String>()
-        sources@for ((songId,sourceList) in videoSourcesToProduce) {
-            if (alreadyProduced.contains(songId)) continue@sources
-            if (sourceList.size > 1) {
-                logger.error("Song $songId: Support for concatenating multiple videos is not yet implemented, only the first video will be read")
+        loopThroughVideos@for ((songId,sourceList) in videoSourcesToProduce) {
+            if (alreadyProduced.contains(songId)) continue@loopThroughVideos
+            val sourcePaths = getSourcePathsIfAllPresent(sourceList)
+            if (sourcePaths == null) {
+                logger.error("Song $songId: Could not find a video path")
+                continue@loopThroughVideos
             }
-            val videoSource = sourceList.first()
-            val sourcePath = getSourcePath(videoSource)
-            if (sourcePath == null) {
-                logger.error("Song $songId: Could not find video path")
-                continue
-            }
-            if (videoSource.cuts.isNullOrEmpty() && !videoSource.makeSeamless && (videoSource.origin !is VideoSourceOrigin.HostedVideoSource)) {
-                val sourcePathFilename = sourcePath.fileName.toString()
-                val destPathFilename = when {
-                    sourcePathFilename.lowercase().endsWith(".avi") -> "$songId.avi"
-                    else -> "$songId.mp4"
+
+            if ((sourceList.size == 1) && sourceList[0].cuts.isNullOrEmpty() && !sourceList[0].makeSeamless) {
+                val singleSource = sourceList.single()
+                val singleSourcePath = sourcePaths.single()
+                if (singleSource.origin !is VideoSourceOrigin.HostedVideoSource) {
+                    val destPathExtension = singleSourcePath.fileName.toString().substringAfterLast(".")
+                    val destPath = stepCraftDirectory.getVideoOutputFile("$songId.$destPathExtension")
+                    Files.copy(singleSourcePath, destPath)
+                } else {
+                    // remux
+                    val destPathFilename = "$songId.mp4"
+                    val destPath = stepCraftDirectory.getVideoOutputFile(destPathFilename)
+                    remux(singleSourcePath, destPath)
+                    alreadyProduced.addAll(
+                        processIdenticalVideos(
+                            songId = songId,
+                            producedVideo = destPath
+                        )
+                    )
                 }
-                val destPath = stepCraftDirectory.getVideoOutputFile(destPathFilename)
-                Files.copy(sourcePath, destPath)
-                continue
-            } else if (videoSource.cuts.isNullOrEmpty() && !videoSource.makeSeamless) {
-                // remux
-                val destPathFilename = "$songId.mp4"
-                val destPath = stepCraftDirectory.getVideoOutputFile(destPathFilename)
-                remux(sourcePath, destPath)
-                alreadyProduced.addAll(processIdenticalVideos(
+                continue@loopThroughVideos
+            }
+
+            val destPaths = mutableListOf<Path>()
+            for ((index,source) in sourceList.withIndex()) {
+                val filenamePrefix = "${songId}_source$index"
+                val success = produceSource(
+                    videoSource = source,
+                    sourcePath = sourcePaths[index],
                     songId = songId,
-                    producedVideo = destPath
-                ))
-                continue
-            }
-
-            val destVideoParts = splitVideo(
-                cuts = videoSource.cuts,
-                songId = songId,
-                source = sourcePath,
-                includeEndOfVideo = videoSource.includeEndOfVideo
-            ) ?: continue@sources
-            val concatenatedDestFilenameExtension = if (videoSource.cuts.isNullOrEmpty()) {
-                sourcePath.fileName.toString().substringAfterLast(".")
-            } else {
-                "mp4"
-            }
-            val concatenatedDestFilename = if (videoSource.makeSeamless) {
-                "${songId}_notseamless.$concatenatedDestFilenameExtension"
-            } else {
-                "$songId.$concatenatedDestFilenameExtension"
-            }
-            val concatenatedDestPath = stepCraftDirectory.getVideoOutputFile(concatenatedDestFilename)
-            if (videoSource.cuts.isNullOrEmpty()) {
-                Files.copy(sourcePath, concatenatedDestPath)
-            } else if (destVideoParts.size == 1) {
-                Files.copy(destVideoParts.single(), concatenatedDestPath)
-            } else {
-                concatLosslessNoSpaces(destVideoParts.toList(), concatenatedDestPath)
-            }
-            if (!Files.exists(concatenatedDestPath)) {
-                logger.error("Failed to create concatenated video for song $songId")
-                continue@sources
-            }
-
-            val finalDestFilename = "$songId.mp4"
-            val finalDestPath = stepCraftDirectory.getVideoOutputFile(finalDestFilename)
-            if (videoSource.makeSeamless) {
-                makeSeamless(
-                    source = concatenatedDestPath,
-                    dest = finalDestPath
+                    filenamePrefix = filenamePrefix
                 )
-                if (!Files.exists(finalDestPath)) {
-                    logger.error("Failed to create seamless video for song $songId")
-                    continue@sources
-                }
+                if (!success) continue@loopThroughVideos
+
+                val destPath = stepCraftDirectory.getVideoOutputFile("$filenamePrefix.mp4")
+                destPaths.add(destPath)
+            }
+
+            val finalDestPath = stepCraftDirectory.getVideoOutputFile("$songId.mp4")
+            if (sourceList.size == 1) {
+                Files.move(destPaths.single(), finalDestPath)
+            } else {
+                concatLosslessNoSpaces(destPaths, finalDestPath)
             }
 
             alreadyProduced.addAll(processIdenticalVideos(
