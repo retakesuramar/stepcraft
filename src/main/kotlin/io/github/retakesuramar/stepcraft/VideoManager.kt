@@ -120,7 +120,7 @@ class VideoManager(
         if (includeEndOfVideo && !cuts.isNullOrEmpty()) {
             val lastPartStart = cuts.last().cutEnd
             val lastPartIndex = destVideoParts.size + 1
-            val destFilename = "${songId}_$lastPartIndex.mp4"
+            val destFilename = "${filenamePrefix}_$lastPartIndex.mp4"
             val dest = stepCraftDirectory.getVideoOutputFile(destFilename)
             destVideoParts.add(dest)
 
