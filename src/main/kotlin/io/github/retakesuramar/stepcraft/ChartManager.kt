@@ -217,7 +217,7 @@ class ChartManager {
             val fiveToSeven = when {
                 songManipulations.videoOverride.loop && songManipulations.videoOverride.stretch -> "1=0=StretchRewind" // StretchRewind
                 songManipulations.videoOverride.loop && !songManipulations.videoOverride.stretch -> "0=0=" // Not StretchNoLoop or StretchRewind; will still loop
-                songManipulations.videoOverride.stretch -> "0=1=" // StretchNoLoop
+                songManipulations.videoOverride.stretch -> "0=1=StretchNoLoop" // StretchNoLoop
                 else -> return logger.error("Song $songId: stretch and loop can't both be false").let{false}
             }
             val bgChangesLines = listOf(
