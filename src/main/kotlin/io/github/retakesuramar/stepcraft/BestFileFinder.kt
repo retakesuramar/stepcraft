@@ -51,7 +51,7 @@ object BestFileFinder {
     fun getBestVideoFile(songDirectory: Path): Path? {
         return getBestFile(
             songDirectory = songDirectory,
-            extensions = listOf("mp4", "avi"),
+            extensions = listOf("mp4", "avi", "mpg"),
             itemDescription = "video file"
         )
     }

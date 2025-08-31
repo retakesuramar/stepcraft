@@ -156,10 +156,10 @@ class StepCraftDirectory {
     }
 
     fun getVideoOutputFile(filename: String) = videoOutputDirectory.resolve(filename)
-    fun getFinalVideoOutputFile(songId: String) = getVideoOutputFile("$songId.mp4").let {
-        if (!Files.exists(it)) {
-            getVideoOutputFile("$songId.avi")
-        } else it
+    fun getFinalVideoOutputFile(songId: String) = listOf("mp4", "avi", "mpg").firstNotNullOf {
+        val filename = "$songId.$it"
+        val candidatePath = getVideoOutputFile(filename)
+        if (Files.exists(candidatePath)) candidatePath else null
     }
 
     fun addSongsToStaging(
