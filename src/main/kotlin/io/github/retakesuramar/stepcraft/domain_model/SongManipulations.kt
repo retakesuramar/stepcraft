@@ -3,7 +3,7 @@ package io.github.retakesuramar.stepcraft.domain_model
 import java.nio.file.Path
 
 data class SongManipulations(
-    val titleOverride: String?,
+    val titleOverride: ((() -> String) -> String)?,
     val artistOverride: String?,
     val genreOverride: String?,
     val audioFromOtherSource: Path?,
@@ -18,8 +18,28 @@ data class SongManipulations(
     )
 
     companion object {
-        fun fromSong(song: Song, audioFromOtherSource: Path?, videoFromOtherSource: Path?) = SongManipulations(
-            titleOverride = song.titleOverride,
+        private fun getTitleOverrideWithPrefix(song: Song, prefixRules: List<PrefixRule>): ((() -> String) -> String)? {
+            val prefixes = prefixRules.mapNotNull {
+                if (song.groups[it.groupDimension] == it.group) it.prefix else null
+            }
+            if (prefixes.isEmpty() && (song.titleOverride == null)) return null
+            val prefixesStr = prefixes.joinToString(" ") + " "
+            return { getOriginal ->
+                if (song.titleOverride == null) {
+                    prefixesStr + getOriginal()
+                } else {
+                    prefixesStr + song.titleOverride
+                }
+            }
+        }
+
+        fun fromSong(
+            song: Song,
+            audioFromOtherSource: Path?,
+            videoFromOtherSource: Path?,
+            prefixRules: List<PrefixRule>
+        ) = SongManipulations(
+            titleOverride = getTitleOverrideWithPrefix(song, prefixRules),
             artistOverride = song.artistOverride,
             genreOverride = song.genreOverride,
             audioFromOtherSource = audioFromOtherSource,

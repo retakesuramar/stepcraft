@@ -131,6 +131,27 @@ class ChartManager {
         return true
     }
 
+    private fun findTitle(chartLines: List<String>): String {
+        val startingIndex = chartLines.indexOfFirst { it.trim().startsWith("#TITLE:") }
+        if (startingIndex == -1) return "" // should never happen with valid simfile
+        val firstLineWithoutPrefix = chartLines[startingIndex].substringAfter("#TITLE:")
+        if (firstLineWithoutPrefix.contains(";")) {
+            return firstLineWithoutPrefix.substringBefore(";")
+        } else {
+            val titleStringBuilder = StringBuilder()
+            titleStringBuilder.appendLine(firstLineWithoutPrefix)
+            for (line in chartLines.drop(startingIndex+1)) {
+                if (line.contains(";")) {
+                    titleStringBuilder.appendLine(line.substringBefore(";"))
+                    return titleStringBuilder.toString()
+                } else {
+                    titleStringBuilder.appendLine(line)
+                }
+            }
+            return titleStringBuilder.toString() // should never happen with valid simfile
+        }
+    }
+
     fun applyManipulations(
         songId: String,
         songDirectory: Path,
@@ -151,7 +172,8 @@ class ChartManager {
         val chartLines = chartFile.readLines().toMutableList()
 
         if (songManipulations.titleOverride != null) {
-            val titleLine = "#TITLE:${songManipulations.titleOverride};"
+            val title = songManipulations.titleOverride{findTitle(chartLines)}
+            val titleLine = "#TITLE:$title;"
             val overrideResult = applySimpleTextOverride(
                 chartLines = chartLines,
                 linePrefix = "#TITLE",

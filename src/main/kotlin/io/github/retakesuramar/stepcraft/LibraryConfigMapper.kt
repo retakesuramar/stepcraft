@@ -3,6 +3,7 @@ package io.github.retakesuramar.stepcraft
 import io.github.retakesuramar.stepcraft.domain_model.Cut
 import io.github.retakesuramar.stepcraft.domain_model.IntroVideo
 import io.github.retakesuramar.stepcraft.domain_model.LibraryConfigDO
+import io.github.retakesuramar.stepcraft.domain_model.PrefixRule
 import io.github.retakesuramar.stepcraft.domain_model.SimfileSource
 import io.github.retakesuramar.stepcraft.domain_model.Song
 import io.github.retakesuramar.stepcraft.domain_model.SongVideo
@@ -74,7 +75,10 @@ object LibraryConfigMapper {
             fileStructureVersion = libraryConfigDto.fileStructureVersion,
             songs = songs,
             stockVideoPackDependencies = libraryConfigDto.stockVideoPackDependencies,
-            defaultGroupDimension = libraryConfigDto.defaultGroupDimension
+            defaultGroupDimension = libraryConfigDto.defaultGroupDimension,
+            prefixRules = libraryConfigDto.prefixRules.map{
+                PrefixRule(it.groupDimension, it.group, it.prefix)
+            }
         )
     }
 

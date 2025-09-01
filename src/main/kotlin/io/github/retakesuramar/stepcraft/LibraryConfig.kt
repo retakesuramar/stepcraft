@@ -102,7 +102,8 @@ class LibraryConfig(
             SongManipulations.fromSong(
                 song,
                 song.audioFromOtherSource?.let{audioResolver(it)},
-                song.videoOverride?.let{videoResolver(song.id)}
+                song.videoOverride?.let{videoResolver(song.id)},
+                config.prefixRules
             )
         )
     }
