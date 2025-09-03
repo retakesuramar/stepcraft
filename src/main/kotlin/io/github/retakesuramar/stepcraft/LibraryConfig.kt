@@ -90,6 +90,14 @@ class LibraryConfig(
         return result.toSet()
     }
 
+    fun getSongDirectoriesWithOverriddenVideos(
+        groupDimension: String
+    ) = config.songs.filter{it.videoOverride != null}
+        .groupBy { it.groups[groupDimension]!! }
+        .mapValues { (_, songs) ->
+            songs.map{it.id}
+        }
+
     fun getSongManipulations(
         groupDimension: String,
         pathResolver: (String,String) -> Path,

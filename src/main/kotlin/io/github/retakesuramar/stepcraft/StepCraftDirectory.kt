@@ -183,6 +183,26 @@ class StepCraftDirectory {
         }
     }
 
+    fun deleteStagingVideos(
+        songDirectoriesWithVideos: Map<String,List<String>>
+    ) {
+        val videoExtensions = listOf(".avi", ".mp4", ".mpg")
+        for ((group,songIds) in songDirectoriesWithVideos) {
+            for (songId in songIds) {
+                val songStagingDirectory = stagingDirectory.resolve(group).resolve(songId)
+                Files.newDirectoryStream(songStagingDirectory).use { dirStream ->
+                    dirStream.filter{ path ->
+                        videoExtensions.any {
+                            path.fileName.toString().endsWith(it)
+                        }
+                    }
+                }.forEach {
+                    Files.delete(it)
+                }
+            }
+        }
+    }
+
     fun getStockroomVideo(simfileSource: SimfileSource): Path? {
         val directoryPath = stockRoomDirectory.resolve(simfileSource.getStockroomDirectoryName())
         return BestFileFinder.getBestVideoFile(directoryPath)

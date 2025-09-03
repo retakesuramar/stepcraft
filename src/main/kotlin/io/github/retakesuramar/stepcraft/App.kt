@@ -110,10 +110,15 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     )
     videoManager.produceVideos()
 
-    // 5. MANIPULATION
+    // 5. STAGING SETUP
 
     val needToDuplicate = libraryConfig.checkIfNeedToDuplicate(simfilesToDownload.toSet())
     scDir.addSongsToStaging(songDirectoryStructure, needToDuplicate)
+
+    val songDirectoriesWithOverriddenVideos = libraryConfig.getSongDirectoriesWithOverriddenVideos(groupDimension)
+    scDir.deleteStagingVideos(songDirectoriesWithOverriddenVideos)
+    
+    // 6. MANIPULATION
 
     val songManipulationList = libraryConfig.getSongManipulations(groupDimension, scDir::getSongStagingDirectory, scDir::getStockroomAudio, scDir::getFinalVideoOutputFile)
     val chartManager = ChartManager()
@@ -122,12 +127,12 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         if (!result) return
     }
 
-    // 6. INSTALLATION
+    // 7. INSTALLATION
 
     val stagingGroupDirectories = scDir.getAllStagingGroupDirectories()
     externalDirectoryManager.installGroupContents(sourceGroupDirectories = stagingGroupDirectories)
 
-    // 7. INTRO VIDEOS
+    // 8. INTRO VIDEOS
 
     val songsWithIntroVideos = libraryConfig.getSongsWithIntroVideos(
         groupDimension = groupDimension,
@@ -140,7 +145,7 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
     }
     if (songsWithIntroVideos.isNotEmpty()) externalDirectoryManager.createIntroVideoDirectoryRootLua()
 
-    // 8. CLEANUP
+    // 9. CLEANUP
 
     scDir.deleteWorkspace()
 
