@@ -169,7 +169,11 @@ class ChartManager {
                 Pair(newChartFile, ChartFormat.SM)
             } else it
         }
+
         val chartLines = chartFile.readLines().toMutableList()
+        val hadBomAtStart = chartLines[0].startsWith(BOM)
+        // Remove the BOM for processing, as it messes up startsWith calls
+        if (hadBomAtStart) chartLines[0] = chartLines[0].drop(1)
 
         if (songManipulations.titleOverride != null) {
             val title = songManipulations.titleOverride{findTitle(chartLines)}
@@ -255,9 +259,16 @@ class ChartManager {
             if (!overrideResult) return false
         }
 
+        // Re-add the BOM if it was removed earlier
+        if (hadBomAtStart) chartLines[0] = BOM + chartLines[0]
+
         Files.delete(chartFile)
         Files.write(chartFile, chartLines.toList())
 
         return true
+    }
+
+    companion object {
+        private const val BOM = '\uFEFF'
     }
 }
