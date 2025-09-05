@@ -113,12 +113,17 @@ class StepCraftDirectory {
                     Files.createDirectories(extractedFilePath)
                 } else {
                     Files.createDirectories(extractedFilePath.parent)
-                    Files.newOutputStream(extractedFilePath).use { outputStream ->
-                        val buffer = ByteArray(8192)
-                        var bytesRead: Int
-                        while (zipInputStream.read(buffer).also { bytesRead = it } != -1) {
-                            outputStream.write(buffer, 0, bytesRead)
+                    try {
+                        Files.newOutputStream(extractedFilePath).use { outputStream ->
+                            val buffer = ByteArray(8192)
+                            var bytesRead: Int
+                            while (zipInputStream.read(buffer).also { bytesRead = it } != -1) {
+                                outputStream.write(buffer, 0, bytesRead)
+                            }
                         }
+                    } catch (ex: Exception) {
+                        logger.error("Error when downloading a ZIP file, it may be corrupted. Path: $zipFilePath")
+                        throw ex
                     }
                 }
 
