@@ -41,6 +41,14 @@ private suspend fun process(specificIds: List<String>, logger: NoCoLogger) {
         configFilePath = configFilePath,
         specificIds = specificIds
     )
+    val numSongs = libraryConfig.numSongs()
+    if (numSongs == 0) {
+        logger.error("No songs in scope. Check the IDs supplied match those in the config file")
+        return
+    } else if (numSongs < specificIds.size) {
+        logger.warn("Some specific IDs supplied were not found in the library config. You should check the IDs supplied")
+    }
+
     // TODO: Support different group dimensions, probably passed on the command line; it will require stats.xml manipulation to change dimension
     val groupDimension = libraryConfig.getDefaultGroupDimension()
     if (!libraryConfig.checkGroupDimensionIsValid(groupDimension)) return

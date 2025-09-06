@@ -19,10 +19,10 @@ import io.github.retakesuramar.stepcraft.json_model.VideoSourceType
 object LibraryConfigMapper {
     private val logger = getLogger(this)
 
-    private fun mapSimfileSource(dto: SimfileSourceDto, songId: String) = if (dto.sourceType == SimfileSourceType.ZIV) {
-        SimfileSource.ZivSource(dto.zivId ?: logAndError("zivId must not be null for song $songId"))
-    } else {
-        SimfileSource.DdrukSource(
+    private fun mapSimfileSource(dto: SimfileSourceDto, songId: String) = when (dto.sourceType) {
+        SimfileSourceType.ZIV -> SimfileSource.ZivSource(dto.zivId ?: logAndError("zivId must not be null for song $songId"))
+        SimfileSourceType.ZIV_CUSTOM -> SimfileSource.ZivCustomSource(dto.zivId ?: logAndError("zivId must not be null for song $songId"))
+        SimfileSourceType.DDRUK -> SimfileSource.DdrukSource(
             packName = dto.ddrukPackName ?: logAndError("ddrukPackName must not be null for song $songId"),
             songName = dto.ddrukSongName ?: logAndError("ddrukSongName must not be null for song $songId")
         )

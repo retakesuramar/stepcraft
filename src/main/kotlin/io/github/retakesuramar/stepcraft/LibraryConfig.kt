@@ -35,6 +35,8 @@ class LibraryConfig(
         } else libraryConfig
     }
 
+    fun numSongs() = config.songs.size
+
     fun getSimfilesToDownload(): List<SimfileSource> {
         val resultSet = mutableSetOf<SimfileSource>()
         for (song in config.songs) {

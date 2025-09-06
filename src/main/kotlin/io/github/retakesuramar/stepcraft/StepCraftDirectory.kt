@@ -133,8 +133,10 @@ class StepCraftDirectory {
     }
 
     private fun flattenIfNeeded(directory: Path) {
-        Files.newDirectoryStream(directory).use {
-            val entryList = it.toList()
+        Files.newDirectoryStream(directory).use { dirStream ->
+            val entryList = dirStream.toList().filter {
+                it.fileName.toString() != "__MACOSX"
+            }
             val singleEntry = entryList.singleOrNull()
             if ((singleEntry != null) && singleEntry.isDirectory()) {
                 flatten(directory, singleEntry)

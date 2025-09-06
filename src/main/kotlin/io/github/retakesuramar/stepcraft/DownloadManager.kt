@@ -8,6 +8,8 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import kotlinx.coroutines.future.asDeferred
 import java.nio.file.Path
+import java.util.concurrent.CompletableFuture
+import kotlin.jvm.optionals.getOrNull
 
 class DownloadManager(
     private val stepCraftDirectory: StepCraftDirectory,
@@ -19,6 +21,7 @@ class DownloadManager(
 
     private fun getUrl(simfileSource: SimfileSource) = when (simfileSource) {
         is SimfileSource.ZivSource -> "https://zenius-i-vanisher.com/v5.2/download.php?type=ddrsimfile&simfileid=${simfileSource.zivId}"
+        is SimfileSource.ZivCustomSource -> "https://zenius-i-vanisher.com/v5.2/download.php?type=ddrsimfilecustom&simfileid=${simfileSource.zivId}"
         is SimfileSource.DdrukSource -> run {
             val escapedPackName = simfileSource.packName
                 .replace(" ", "%20")
@@ -45,8 +48,55 @@ class DownloadManager(
         return command.toList()
     }
 
+    /**
+     * ZIV custom ZIPs need special handling, as ZIV returns relative redirects, which are not supported by standard HTTP
+     */
+    private suspend fun <T> downloadZivCustomZip(
+        zivCustomUrl: String,
+        responseBodyHandler: HttpResponse.BodyHandler<T>
+    ): CompletableFuture<HttpResponse<T>>? {
+        var currentUri = URI.create(zivCustomUrl)
+        var redirectsLeft = MAX_ZIV_CUSTOM_REDIRECTS
+        while (redirectsLeft > 0) {
+            val discardingRequest = HttpRequest.newBuilder(currentUri).GET().build()
+            val discardingResponse = NEVER_REDIRECTING_HTTP_CLIENT.sendAsync(
+                discardingRequest,
+                HttpResponse.BodyHandlers.discarding()
+            ).asDeferred().await()
+            when (discardingResponse.statusCode()) {
+                in REDIRECT_HTTP_CODES -> {
+                    val nextLocation = discardingResponse.headers().firstValue("Location").getOrNull()
+                    if (nextLocation == null) {
+                        logger.error("Redirect without Location header encountered when getting ZIV custom ZIP")
+                        return null
+                    }
+                    if (nextLocation.contains("://")) {
+                        currentUri = URI.create(nextLocation)
+                    } else {
+                        // To handle relative redirects which can be returned by ZIV, such as ..//simfiles/Ben Speirs' SPEIRMIX 4/HOT RIGHT NOW [X Scale]_custom.zip
+                        val relativeUri = URI(null, null, nextLocation, null, null)
+                        currentUri = currentUri.resolve(relativeUri)
+                    }
+                    redirectsLeft--
+                }
+                in 200..299 -> {
+                    val finalRequest = HttpRequest.newBuilder(currentUri).GET().build()
+                    return NEVER_REDIRECTING_HTTP_CLIENT.sendAsync(
+                        finalRequest,
+                        responseBodyHandler
+                    )
+                }
+                else -> {
+                    logger.error("HTTP ${discardingResponse.statusCode()} at $currentUri")
+                    return null
+                }
+            }
+        }
+        logger.error("Max redirects reached when trying to download a custom ZIV URL")
+        return null
+    }
+
     suspend fun downloadAll() {
-        val client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
         var simfilesToGo = simfilesToDownload.size
         if (simfilesToGo > 0) {
             logger.info("About to download or cache-verify $simfilesToGo simfile(s)")
@@ -59,11 +109,21 @@ class DownloadManager(
             }
             logger.info("About to download a simfile (it was not in the cache)")
             val url = getUrl(source)
-            val request = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .GET()
-                .build()
-            val responseFuture = client.sendAsync(request, HttpResponse.BodyHandlers.ofFile(destFile))
+            val responseFuture = if (source is SimfileSource.ZivCustomSource) {
+                downloadZivCustomZip(
+                    zivCustomUrl = url,
+                    responseBodyHandler = HttpResponse.BodyHandlers.ofFile(destFile)
+                ) ?: return
+            } else {
+                val request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .GET()
+                    .build()
+                REDIRECTING_HTTP_CLIENT.sendAsync(
+                    request,
+                    HttpResponse.BodyHandlers.ofFile(destFile)
+                )
+            }
             // TODO: Parallel downloads with Semaphore to limit concurrency
             responseFuture.asDeferred().await()
             simfilesToGo--
@@ -106,6 +166,16 @@ class DownloadManager(
     }
 
     companion object {
+        private val REDIRECTING_HTTP_CLIENT = HttpClient
+            .newBuilder()
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build()
+        private val NEVER_REDIRECTING_HTTP_CLIENT = HttpClient.newBuilder()
+            .followRedirects(HttpClient.Redirect.NEVER) // handle ourselves
+            .build()
+        private val REDIRECT_HTTP_CODES = listOf(301, 302, 303, 307, 308)
+        private const val MAX_ZIV_CUSTOM_REDIRECTS = 10
+
         val VIDEO_ID_REGEXES = mapOf(
             "yt" to listOf(
                 Regex("""^https://m\.youtube\.com/watch\?v=([A-Za-z0-9_-]+)$"""),
@@ -120,6 +190,7 @@ class DownloadManager(
 
         fun getZipFilename(simfileSource: SimfileSource) = when (simfileSource) {
             is SimfileSource.ZivSource -> "ziv-${simfileSource.zivId}.zip"
+            is SimfileSource.ZivCustomSource -> "zivcustom-${simfileSource.zivId}.zip"
             is SimfileSource.DdrukSource -> "ddruk-${simfileSource.packName.replace(" ","")}.zip"
         }
 
