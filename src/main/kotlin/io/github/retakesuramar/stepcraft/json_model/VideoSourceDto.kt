@@ -11,5 +11,6 @@ data class VideoSourceDto(
     val otherSimfile: SimfileSourceDto? = null,
     val cuts: List<List<Double>>? = null,
     val includeEndOfVideo: Boolean = true,
-    val makeSeamless: Boolean = false
+    val makeSeamless: Boolean = false,
+    val speedMod: Double = 0.0
 )

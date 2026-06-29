@@ -164,6 +164,32 @@ class VideoManager(
             .waitFor()
     }
 
+    private fun applySpeedMod(
+        source: Path,
+        dest: Path,
+        speedMod: Double
+    ) {
+        // setpts is inverse
+        val setptsMultiplier = "%.5f".format(1.0 / speedMod)
+
+        // TODO: This is not working correctly. It causes the final frame of the sped-up source to be displayed for about one second before switching to the next source
+        //       There is more info about this in the stepcraft-videoSpeedMod.zip on Google Drive
+        // ffmpeg.exe -i source.mp4 -filter:v "setpts=2.0*PTS,30fps" -c:v libx264 -an output.mp4
+        val command = listOf(
+            ffmpegPath,
+            "-i", source.toString(),
+            "-vf", "setpts=$setptsMultiplier*PTS,fps=30",
+            "-c:v", "libx264",
+            "-an",
+            dest.toString()
+        )
+        logger.info("About to run command: ${commandToLoggableString(command)}")
+        ProcessBuilder(command).redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .start()
+            .waitFor()
+    }
+
     private fun remux(
         source: Path,
         dest: Path
@@ -213,18 +239,18 @@ class VideoManager(
             source = sourcePath,
             includeEndOfVideo = videoSource.includeEndOfVideo
         ) ?: return false
-        val concatenatedDestFilenameExtension = if (videoSource.cuts.isNullOrEmpty() && videoSource.makeSeamless) {
+        val concatenatedDestFilenameExtension = if (videoSource.cuts.isNullOrEmpty() && (videoSource.makeSeamless || (videoSource.speedMod != 0.0))) {
             sourcePath.fileName.toString().substringAfterLast(".")
         } else {
             "mp4"
         }
-        val concatenatedDestFilename = if (videoSource.makeSeamless) {
-            "${filenamePrefix}_notseamless.$concatenatedDestFilenameExtension"
+        val concatenatedDestFilename = if (videoSource.makeSeamless || (videoSource.speedMod != 0.0)) {
+            "${filenamePrefix}_concatenated.$concatenatedDestFilenameExtension"
         } else {
             "$filenamePrefix.$concatenatedDestFilenameExtension"
         }
         val concatenatedDestPath = stepCraftDirectory.getVideoOutputFile(concatenatedDestFilename)
-        if (videoSource.cuts.isNullOrEmpty() && !videoSource.makeSeamless) {
+        if (videoSource.cuts.isNullOrEmpty() && !videoSource.makeSeamless && (videoSource.speedMod == 0.0)) {
             // We can assume there will be at least one other source, or we would have short-circuited before this function was ever called
             // So we need to remux to avoid concatenation errors for the final sourceList concatenation
             remux(sourcePath, concatenatedDestPath)
@@ -240,15 +266,34 @@ class VideoManager(
             return false
         }
 
-        if (videoSource.makeSeamless) {
-            val finalDestFilename = "$filenamePrefix.mp4"
-            val finalDestPath = stepCraftDirectory.getVideoOutputFile(finalDestFilename)
+        val pathAfterSeamlessPhase = if (videoSource.makeSeamless) {
+            val seamlessDestFilename = if (videoSource.speedMod != 0.0) {
+                "${filenamePrefix}_seamless.mp4"
+            } else {
+                "$filenamePrefix.mp4"
+            }
+            val seamlessDestPath = stepCraftDirectory.getVideoOutputFile(seamlessDestFilename)
             makeSeamless(
                 source = concatenatedDestPath,
-                dest = finalDestPath
+                dest = seamlessDestPath
+            )
+            if (!Files.exists(seamlessDestPath)) {
+                logger.error("Failed to create seamless video for song $songId")
+                return false
+            }
+            seamlessDestPath
+        } else concatenatedDestPath
+
+        if (videoSource.speedMod != 0.0) {
+            val finalDestFilename = "$filenamePrefix.mp4"
+            val finalDestPath = stepCraftDirectory.getVideoOutputFile(finalDestFilename)
+            applySpeedMod(
+                source = pathAfterSeamlessPhase,
+                dest = finalDestPath,
+                speedMod = videoSource.speedMod
             )
             if (!Files.exists(finalDestPath)) {
-                logger.error("Failed to create seamless video for song $songId")
+                logger.error("Failed to create speed-modded video for song $songId")
                 return false
             }
         }

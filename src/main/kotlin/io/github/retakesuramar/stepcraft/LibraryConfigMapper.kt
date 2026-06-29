@@ -45,7 +45,8 @@ object LibraryConfigMapper {
                     logAndError("A cut does not have length 2 for song $songId")
             },
             includeEndOfVideo = videoSourceDto.includeEndOfVideo,
-            makeSeamless = videoSourceDto.makeSeamless
+            makeSeamless = videoSourceDto.makeSeamless,
+            speedMod = videoSourceDto.speedMod
         )
     }
 
